@@ -1,20 +1,19 @@
 /**
- * NextAuth Configuration File (Authentication Setup)
- * --------------------------------------------------
+ * NextAuth Configuration File (MongoDB Mongoose Edition)
+ * ------------------------------------------------------
  * বাংলা ব্যাখ্যা:
- * এই ফাইলে NextAuth এর অথেনটিকেশন কনফিগারেশন করা হয়েছে।
- * এখানে দুইটি প্রভাইডার রয়েছে:
- * ১. CredentialsProvider: নিজস্ব ইমেইল এবং পাসওয়ার্ড দিয়ে লগইন।
- *    - এখানে Raw PostgreSQL কোয়েরি চালিয়ে ইউজার ডাটা আনা হয় এবং bcryptjs দিয়ে পাসওয়ার্ড যাচাই করা হয়।
- * ২. GoogleProvider: Google একাউন্ট দিয়ে এক ক্লিকে লগইন।
- *    - গুগল লগইন সফল হলে ডাটাবেজে ইউজার না থাকলে স্বয়ংক্রিয়ভাবে নতুন ইউজার তৈরি (INSERT) করা হয়।
+ * এই ফাইলে MongoDB ডাটাবেজ ব্যবহার করে NextAuth কনফিগারেশন করা হয়েছে।
+ * ১. CredentialsProvider: ইমেইল এবং পাসওয়ার্ড দিয়ে লগইন ও bcryptjs দিয়ে পাসওয়ার্ড ভেরিফিকেশন।
+ * ২. GoogleProvider: গুগল ও-অথ দিয়ে লগইন; ইউজার না থাকলে স্বয়ংক্রিয়ভাবে MongoDB তে তৈরি করা।
+ * ৩. RBAC: ইউজারের রোল (admin, member, viewer) সেশনে পাস করা হয়।
  */
 
 import { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
-import { query } from './db';
+import connectToDatabase from './mongodb';
+import User from '@/models/User';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -27,36 +26,33 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error('দয়া করে ইমেইল এবং পাসওয়ার্ড প্রদান করুন।');
+          throw new Error('দয়া করে ইমেইল এবং পাসওয়ার্ড উভয়ই প্রদান করুন।');
         }
 
-        // Raw SQL কোয়েরি দিয়ে ইউজার সার্চ করা ($1 প্যারামিটার ব্যবহার করা হয়েছে নিরাপদ রাখতে)
-        const sql = `SELECT * FROM users WHERE email = $1 LIMIT 1;`;
-        const result = await query(sql, [credentials.email.toLowerCase().trim()]);
+        await connectToDatabase();
 
-        if (result.rowCount === 0) {
+        const cleanEmail = credentials.email.toLowerCase().trim();
+        const user = await User.findOne({ email: cleanEmail });
+
+        if (!user) {
           throw new Error('এই ইমেইলে কোনো একাউন্ট পাওয়া যায়নি।');
         }
 
-        const user = result.rows[0];
-
-        // গুগল দিয়ে সাইন আপ করা একাউন্টে পাসওয়ার্ড নাও থাকতে পারে
         if (!user.password) {
           throw new Error('অনুগ্রহ করে গুগল লগইন বাটন ব্যবহার করুন।');
         }
 
-        // পাসওয়ার্ড হ্যাশ মিলিয়ে দেখা
         const isPasswordValid = await bcrypt.compare(credentials.password, user.password);
         if (!isPasswordValid) {
           throw new Error('পাসওয়ার্ডটি ভুল হয়েছে।');
         }
 
-        // সফল লগইন হলে ইউজার অবজেক্ট রিটার্ন করা
         return {
-          id: user.id.toString(),
+          id: user._id.toString(),
           name: user.name,
           email: user.email,
           image: user.image,
+          role: user.role || 'member',
         };
       },
     }),
@@ -79,30 +75,29 @@ export const authOptions: NextAuthOptions = {
   },
 
   callbacks: {
-    // গুগল সাইনইন হলে ইউজারের তথ্য ডাটাবেজে সেভ বা আপডেট করা
+    // গুগল সাইনইন হলে ইউজারের তথ্য MongoDB তে সংরক্ষণ বা ফেচ করা
     async signIn({ user, account }) {
       if (account?.provider === 'google' && user.email) {
         try {
-          const userEmail = user.email.toLowerCase().trim();
-          // ডাটাবেসে ইউজার আছে কি না চেক
-          const checkUser = await query(`SELECT * FROM users WHERE email = $1 LIMIT 1;`, [userEmail]);
+          await connectToDatabase();
+          const cleanEmail = user.email.toLowerCase().trim();
+          let existingUser = await User.findOne({ email: cleanEmail });
 
-          if (checkUser.rowCount === 0) {
-            // নতুন গুগল ইউজার তৈরি করা (Raw SQL INSERT)
-            const insertSql = `
-              INSERT INTO users (name, email, image)
-              VALUES ($1, $2, $3)
-              RETURNING id;
-            `;
-            const newUser = await query(insertSql, [
-              user.name || 'Google User',
-              userEmail,
-              user.image || null,
-            ]);
-            user.id = newUser.rows[0].id.toString();
-          } else {
-            user.id = checkUser.rows[0].id.toString();
+          if (!existingUser) {
+            // ডাটাবেজের প্রথম ইউজার স্বয়ংক্রিয়ভাবে admin হতে পারে, অন্যরা member
+            const totalUsers = await User.countDocuments();
+            const role = totalUsers === 0 ? 'admin' : 'member';
+
+            existingUser = await User.create({
+              name: user.name || 'Google User',
+              email: cleanEmail,
+              image: user.image || null,
+              role,
+            });
           }
+
+          user.id = existingUser._id.toString();
+          user.role = existingUser.role;
           return true;
         } catch (error) {
           console.error('[Google SignIn Error]', error);
@@ -112,24 +107,27 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
 
-    // JWT টোকেনে ইউজারের ডাটাবেজ ID যুক্ত করা
+    // JWT টোকেনে ইউজারের MongoDB ID এবং Role যুক্ত করা
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.role = user.role;
       } else if (!token.id && token.email) {
-        // যদি পূর্বে id সেট না থাকে তবে ইমেইল দিয়ে ডাটাবেজ থেকে id নিয়ে আসা
-        const res = await query(`SELECT id FROM users WHERE email = $1 LIMIT 1;`, [token.email]);
-        if (res.rowCount && res.rowCount > 0) {
-          token.id = res.rows[0].id.toString();
+        await connectToDatabase();
+        const dbUser = await User.findOne({ email: token.email });
+        if (dbUser) {
+          token.id = dbUser._id.toString();
+          token.role = dbUser.role;
         }
       }
       return token;
     },
 
-    // ক্লায়েন্ট সেশনে ইউজারের ID পাঠানো
+    // ক্লায়েন্ট সেশনে ইউজারের ID এবং Role পাঠানো
     async session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = token.id as string;
+        session.user.role = (token.role as any) || 'member';
       }
       return session;
     },

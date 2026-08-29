@@ -1,139 +1,158 @@
 /**
- * Tasks API Route (GET & POST) - Raw PostgreSQL
- * ---------------------------------------------
+ * Tasks API Route (GET & POST) - Dual Auth (JWT & Session) + Rate Limiter
+ * ------------------------------------------------------------------------
  * বাংলা ব্যাখ্যা:
- * এই এপিআই রুটটি ইউজারের সমস্ত টাস্ক ফেচ (GET) করা এবং নতুন টাস্ক তৈরি (POST) করার জন্য ব্যবহৃত হয়।
- * - শুধুমাত্র লগইন করা ইউজার নিজের টাস্ক দেখতে ও তৈরি করতে পারবে (user_id দিয়ে ফিল্টার করা)।
- * - কোনো ORM ব্যবহার করা হয়নি, সম্পূর্ণ Raw PostgreSQL কোয়েরি ব্যবহার করা হয়েছে।
+ * ১. Rate Limiter: অতিরিক্ত ট্রাফিক ও স্প্যামিং প্রতিরোধ করতে রেট লিমিট প্রযোজ্য।
+ * ২. Dual Auth: Bearer JWT টোকেন অথবা ব্রাউজার সেশন কুকি দিয়ে ইউজার অথেনটিকেশন করে।
+ * ৩. GET: সমস্ত টাস্ক ও লাইভ স্ট্যাটিস্টিক্স ফেচ করে।
+ * ৪. POST: আপলোডার ট্রেস ও মাল্টি-অ্যাসাইনিসহ নতুন টাস্ক তৈরি করে।
  */
 
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
-import { query } from '@/lib/db';
+import connectToDatabase from '@/lib/mongodb';
+import Task from '@/models/Task';
+import User from '@/models/User';
+import mongoose from 'mongoose';
+import { getAuthUser } from '@/lib/authHelper';
+import { checkRateLimit, RateLimitPolicies } from '@/lib/rateLimiter';
 
-// ১. GET: লগইন করা ইউজারের টাস্ক লিস্ট ও স্ট্যাটিস্টিক্স আনা
+// ১. GET: টাস্ক লিস্ট ও সামগ্রিক পরিসংখ্যান
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
-
-    if (!session || !session.user?.id) {
-      return NextResponse.json(
-        { error: 'অননুমোদিত প্রবেশ! অনুগ্রহ করে প্রথমে লগইন করুন।' },
-        { status: 401 }
-      );
+    // রেট লিমিট যাচাই
+    const rateLimit = checkRateLimit(request, 'tasks-get', RateLimitPolicies.GENERAL_API);
+    if (!rateLimit.isAllowed) {
+      return rateLimit.response!;
     }
 
-    const userId = parseInt(session.user.id, 10);
+    // ডুয়াল অথেনটিকেশন (JWT বা সেশন)
+    const authUser = await getAuthUser(request);
+    if (!authUser || !authUser.id) {
+      return NextResponse.json({ error: 'অননুমোদিত প্রবেশ! অনুগ্রহ করে লগইন করুন বা ভ্যালিড Bearer টোকেন দিন।' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+
     const { searchParams } = new URL(request.url);
+    const filter = searchParams.get('filter') || 'all';
     const status = searchParams.get('status');
     const priority = searchParams.get('priority');
     const search = searchParams.get('search');
 
-    // ডাইনামিক SQL কোয়েরি তৈরি ($1, $2 প্যারামিটারাইজড)
-    const conditions: string[] = ['user_id = $1'];
-    const params: any[] = [userId];
-    let paramIndex = 2;
+    const query: any = {};
+    const currentUserId = new mongoose.Types.ObjectId(authUser.id);
+
+    if (filter === 'my') {
+      query.userId = currentUserId;
+    } else if (filter === 'assigned') {
+      query['assignees.userId'] = currentUserId;
+    }
 
     if (status && status !== 'all') {
-      conditions.push(`status = $${paramIndex}`);
-      params.push(status);
-      paramIndex++;
+      query.status = status;
     }
 
     if (priority && priority !== 'all') {
-      conditions.push(`priority = $${paramIndex}`);
-      params.push(priority);
-      paramIndex++;
+      query.priority = priority;
     }
 
     if (search && search.trim() !== '') {
-      conditions.push(`(title ILIKE $${paramIndex} OR description ILIKE $${paramIndex})`);
-      params.push(`%${search.trim()}%`);
-      paramIndex++;
+      const searchRegex = new RegExp(search.trim(), 'i');
+      query.$or = [
+        { title: searchRegex },
+        { description: searchRegex },
+        { uploaderName: searchRegex },
+        { tags: searchRegex },
+      ];
     }
 
-    const whereClause = conditions.join(' AND ');
-    const tasksSql = `
-      SELECT id, user_id, title, description, status, priority, 
-             TO_CHAR(due_date, 'YYYY-MM-DD') as due_date, 
-             created_at, updated_at
-      FROM tasks
-      WHERE ${whereClause}
-      ORDER BY created_at DESC;
-    `;
+    const tasks = await Task.find(query).sort({ createdAt: -1 });
 
-    const tasksResult = await query(tasksSql, params);
+    const [total, pending, inProgress, inReview, completed, myTasks, assignedToMe] =
+      await Promise.all([
+        Task.countDocuments({}),
+        Task.countDocuments({ status: 'pending' }),
+        Task.countDocuments({ status: 'in_progress' }),
+        Task.countDocuments({ status: 'in_review' }),
+        Task.countDocuments({ status: 'completed' }),
+        Task.countDocuments({ userId: currentUserId }),
+        Task.countDocuments({ 'assignees.userId': currentUserId }),
+      ]);
 
-    // টাস্কের পরিসংখ্যান বের করার জন্য Raw SQL কোয়েরি
-    const statsSql = `
-      SELECT 
-        COUNT(*)::int AS total,
-        COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
-        COUNT(*) FILTER (WHERE status = 'in_progress')::int AS in_progress,
-        COUNT(*) FILTER (WHERE status = 'completed')::int AS completed
-      FROM tasks
-      WHERE user_id = $1;
-    `;
-    const statsResult = await query(statsSql, [userId]);
-    const stats = statsResult.rows[0] || { total: 0, pending: 0, in_progress: 0, completed: 0 };
+    const stats = {
+      total,
+      pending,
+      in_progress: inProgress,
+      in_review: inReview,
+      completed,
+      myTasks,
+      assignedToMe,
+    };
 
-    return NextResponse.json({
-      tasks: tasksResult.rows,
-      stats,
-    });
+    return NextResponse.json({ tasks, stats });
   } catch (error: any) {
     console.error('[GET Tasks Error]', error);
-    return NextResponse.json(
-      { error: 'টাস্ক লোড করতে সমস্যা হয়েছে।' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'টাস্ক লোড করতে ব্যর্থ।' }, { status: 500 });
   }
 }
 
 // ২. POST: নতুন টাস্ক তৈরি করা
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    // রেট লিমিট যাচাই
+    const rateLimit = checkRateLimit(request, 'tasks-post', RateLimitPolicies.GENERAL_API);
+    if (!rateLimit.isAllowed) {
+      return rateLimit.response!;
+    }
 
-    if (!session || !session.user?.id) {
+    // ডুয়াল অথেনটিকেশন (JWT বা সেশন)
+    const authUser = await getAuthUser(request);
+    if (!authUser || !authUser.id) {
+      return NextResponse.json({ error: 'অননুমোদিত প্রবেশ!' }, { status: 401 });
+    }
+
+    if (authUser.role === 'viewer') {
       return NextResponse.json(
-        { error: 'অননুমোদিত প্রবেশ! অনুগ্রহ করে প্রথমে লগইন করুন।' },
-        { status: 401 }
+        { error: 'রিড-অনলি (Viewer) অ্যাকাউন্টের টাস্ক তৈরি করার অনুমতি নেই।' },
+        { status: 403 }
       );
     }
 
-    const userId = parseInt(session.user.id, 10);
     const body = await request.json();
-    const { title, description, status = 'pending', priority = 'medium', due_date } = body;
+    const { title, description, status = 'pending', priority = 'medium', dueDate, tags = [], assigneeIds = [] } = body;
 
-    // ভ্যালিডেশন
     if (!title || typeof title !== 'string' || title.trim().length === 0) {
-      return NextResponse.json(
-        { error: 'টাস্কের শিরোনাম (Title) বাধ্যতামূলক।' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'টাস্কের শিরোনাম বাধ্যতামূলক।' }, { status: 400 });
     }
 
-    // Raw SQL INSERT কোয়েরি
-    const insertSql = `
-      INSERT INTO tasks (user_id, title, description, status, priority, due_date)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, user_id, title, description, status, priority, 
-                TO_CHAR(due_date, 'YYYY-MM-DD') as due_date, 
-                created_at, updated_at;
-    `;
+    await connectToDatabase();
 
-    const result = await query(insertSql, [
-      userId,
-      title.trim(),
-      description ? description.trim() : null,
+    let assigneesList: any[] = [];
+    if (Array.isArray(assigneeIds) && assigneeIds.length > 0) {
+      const validIds = assigneeIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
+      const users = await User.find({ _id: { $in: validIds } });
+      assigneesList = users.map((u) => ({
+        userId: u._id,
+        name: u.name,
+        email: u.email,
+        image: u.image,
+      }));
+    }
+
+    const newTask = await Task.create({
+      title: title.trim(),
+      description: description ? description.trim() : '',
       status,
       priority,
-      due_date ? due_date : null,
-    ]);
-
-    const newTask = result.rows[0];
+      dueDate: dueDate || null,
+      tags: Array.isArray(tags) ? tags.map((t: string) => t.trim()).filter(Boolean) : [],
+      userId: new mongoose.Types.ObjectId(authUser.id),
+      uploaderName: authUser.name || 'Anonymous User',
+      uploaderEmail: authUser.email || '',
+      uploaderImage: null,
+      assignees: assigneesList,
+      comments: [],
+    });
 
     return NextResponse.json(
       {
@@ -144,9 +163,6 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error('[POST Task Error]', error);
-    return NextResponse.json(
-      { error: 'নতুন টাস্ক তৈরিতে সমস্যা হয়েছে।' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'টাস্ক তৈরিতে সমস্যা হয়েছে।' }, { status: 500 });
   }
 }

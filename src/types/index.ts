@@ -1,50 +1,75 @@
 /**
  * TypeScript Interfaces & Types
- * বাংলা ব্যাখ্যা: এই ফাইলটিতে প্রজেক্টের ইউজার এবং টাস্ক সংক্রান্ত সমস্ত ডেটা স্ট্রাকচারের টাইপ ডিফাইন করা হয়েছে।
+ * বাংলা ব্যাখ্যা: এই ফাইলটিতে প্রজেক্টের ইউজার, টাস্ক, অ্যাসাইনি, কমেন্ট এবং রোলের টাইপসমূহ নির্ধারিত রয়েছে।
  */
 
-// ইউজার টাইপ
+export type UserRole = 'admin' | 'member' | 'viewer';
+
 export interface User {
-  id: number;
+  id: string;
+  _id?: string;
   name: string;
   email: string;
-  password?: string;
   image?: string | null;
-  created_at: Date;
+  role: UserRole;
+  createdAt?: string;
 }
 
-// টাস্ক স্ট্যাটাস টাইপ
-export type TaskStatus = 'pending' | 'in_progress' | 'completed';
+export type TaskStatus = 'pending' | 'in_progress' | 'in_review' | 'completed';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
-// টাস্কের অগ্রাধিকার (Priority) টাইপ
-export type TaskPriority = 'low' | 'medium' | 'high';
+export interface Assignee {
+  userId: string;
+  name: string;
+  email: string;
+  image?: string | null;
+}
 
-// টাস্ক টাইপ
+export interface TaskComment {
+  _id?: string;
+  userId: string;
+  userName: string;
+  userImage?: string | null;
+  text: string;
+  mentions: string[];
+  createdAt: string;
+}
+
 export interface Task {
-  id: number;
-  user_id: number;
+  _id: string;
+  id?: string;
   title: string;
-  description: string | null;
+  description: string;
   status: TaskStatus;
   priority: TaskPriority;
-  due_date: string | null;
-  created_at: string;
-  updated_at: string;
+  dueDate: string | null;
+  tags: string[];
+  userId: string;
+  uploaderName: string;
+  uploaderEmail: string;
+  uploaderImage?: string | null;
+  assignees: Assignee[];
+  comments: TaskComment[];
+  createdAt: string;
+  updatedAt: string;
 }
 
-// নতুন টাস্ক তৈরি বা আপডেটের জন্য ইনপুট টাইপ
 export interface TaskInput {
   title: string;
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
-  due_date?: string | null;
+  dueDate?: string | null;
+  tags?: string[];
+  assigneeIds?: string[];
 }
 
-// ড্যাশবোর্ড পরিসংখ্যান টাইপ
 export interface TaskStats {
   total: number;
   pending: number;
   in_progress: number;
+  in_review: number;
   completed: number;
+  myTasks: number;
+  assignedToMe: number;
 }

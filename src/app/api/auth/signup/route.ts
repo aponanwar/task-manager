@@ -1,24 +1,31 @@
 /**
- * User Signup API Route (Raw PostgreSQL)
- * ---------------------------------------
+ * User Signup API Route (MongoDB + JWT + Rate Limiter + Vercel Deployment Diagnostics)
+ * -------------------------------------------------------------------------------------
  * বাংলা ব্যাখ্যা:
- * এই এপিআই রুটটি নতুন ব্যবহারকারী রেজিস্ট্রেশন করার জন্য ব্যবহৃত হয়।
- * ১. ইনপুট ভ্যালিডেশন করে (নাম, ইমেইল, পাসওয়ার্ড)।
- * ২. Raw SQL দিয়ে চেক করে যে ইমেইলটি আগেই ব্যবহার হয়েছে কি না।
- * ৩. 'bcryptjs' দিয়ে পাসওয়ার্ড নিরাপদভাবে হ্যাশ (Hash) করে।
- * ৪. Raw SQL INSERT কোয়েরি চালিয়ে ডাটাবেজে ইউজার সংরক্ষণ করে।
+ * এই এপিআই রুটটি নতুন ব্যবহারকারী রেজিস্ট্রেশন করে।
+ * Vercel-এ ডিপ্লয় করার পর ডাটাবেজ কানেকশন বা আইপি হোয়াইটলিস্ট না থাকার কারণে
+ * ইউজার তৈরি ব্যর্থ হলে সুনির্দিষ্ট এরর মেসেজ ও ডায়াগনস্টিক তথ্য প্রদান করে।
  */
 
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { query } from '@/lib/db';
+import connectToDatabase from '@/lib/mongodb';
+import User from '@/models/User';
+import { signToken } from '@/lib/jwt';
+import { checkRateLimit, RateLimitPolicies } from '@/lib/rateLimiter';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { name, email, password } = body;
+    // ১. রেট লিমিট যাচাই (প্রতি ঘণ্টায় সর্বোচ্চ ১০ বার)
+    const rateLimit = checkRateLimit(request, 'signup', RateLimitPolicies.SIGNUP);
+    if (!rateLimit.isAllowed) {
+      return rateLimit.response!;
+    }
 
-    // ১. ইনপুট ভ্যালিডেশন
+    const body = await request.json();
+    const { name, email, password, role } = body;
+
+    // ২. ইনপুট ভ্যালিডেশন
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       return NextResponse.json(
         { error: 'অনুগ্রহ করে আপনার নাম প্রদান করুন।' },
@@ -40,43 +47,110 @@ export async function POST(request: Request) {
       );
     }
 
+    // ৩. ডাটাবেজ কানেকশন নিশ্চিত করা
+    try {
+      await connectToDatabase();
+    } catch (dbError: any) {
+      console.error('[Signup DB Connection Error on Vercel]:', dbError.message);
+      
+      const isMissingUri = !process.env.MONGODB_URI;
+      const isWhitelistIssue =
+        dbError.name === 'MongooseServerSelectionError' ||
+        dbError.message?.includes('timed out') ||
+        dbError.message?.includes('whitelist') ||
+        dbError.message?.includes('querySrv');
+
+      if (isMissingUri) {
+        return NextResponse.json(
+          {
+            error:
+              'Vercel-এ MONGODB_URI ভ্যারিয়েবল সেট করা নেই! দয়া করে Vercel Dashboard > Project Settings > Environment Variables-এ MONGODB_URI যোগ করুন।',
+            code: 'MISSING_MONGODB_URI',
+          },
+          { status: 500 }
+        );
+      }
+
+      if (isWhitelistIssue) {
+        return NextResponse.json(
+          {
+            error:
+              'MongoDB Atlas-এ সংযোগ করতে পারছে না! Vercel এর আইপি ডাইনামিক হওয়ায় MongoDB Atlas > Network Access-এ গিয়ে "0.0.0.0/0" (Allow Access from Anywhere) আইপি যোগ করতে হবে।',
+            code: 'ATLAS_IP_NOT_WHITELISTED',
+            details: dbError.message,
+          },
+          { status: 503 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          error: `ডাটাবেজ সংযোগ ব্যর্থ হয়েছে: ${dbError.message}`,
+          code: 'DB_CONNECTION_FAILED',
+        },
+        { status: 500 }
+      );
+    }
+
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = name.trim();
 
-    // ২. ইমেইল পূর্বে ব্যবহার হয়েছে কি না তা Raw SQL দিয়ে চেক
-    const checkUserSql = `SELECT id FROM users WHERE email = $1 LIMIT 1;`;
-    const existingUser = await query(checkUserSql, [cleanEmail]);
-
-    if (existingUser.rowCount && existingUser.rowCount > 0) {
+    // ৪. ইমেইল পূর্বে ব্যবহার হয়েছে কি না চেক
+    const existingUser = await User.findOne({ email: cleanEmail });
+    if (existingUser) {
       return NextResponse.json(
         { error: 'এই ইমেইলটি দিয়ে ইতিমধ্যে একটি একাউন্ট খোলা হয়েছে।' },
         { status: 409 }
       );
     }
 
-    // ৩. পাসওয়ার্ড হ্যাশ করা (Security Salt Rounds = 10)
+    // ৫. পাসওয়ার্ড হ্যাশ করা
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // ৪. Raw SQL INSERT কোয়েরি দিয়ে নতুন ইউজার সংরক্ষণ
-    const insertSql = `
-      INSERT INTO users (name, email, password)
-      VALUES ($1, $2, $3)
-      RETURNING id, name, email, created_at;
-    `;
-    const result = await query(insertSql, [cleanName, cleanEmail, hashedPassword]);
-    const newUser = result.rows[0];
+    // ৬. রোল নির্ধারণ (প্রথম নিবন্ধিত ইউজার স্বয়ংক্রিয়ভাবে admin)
+    const totalUsers = await User.countDocuments();
+    const assignedRole = role && ['admin', 'member', 'viewer'].includes(role)
+      ? role
+      : totalUsers === 0
+      ? 'admin'
+      : 'member';
+
+    // ৭. ইউজার ডাটাবেজে তৈরি ও সংরক্ষণ
+    const newUser = await User.create({
+      name: cleanName,
+      email: cleanEmail,
+      password: hashedPassword,
+      role: assignedRole,
+    });
+
+    // ৮. স্বয়ংক্রিয় Bearer JWT টোকেন তৈরি
+    const token = signToken({
+      id: newUser._id.toString(),
+      email: newUser.email,
+      name: newUser.name,
+      role: newUser.role,
+    });
 
     return NextResponse.json(
       {
-        message: 'একাউন্ট সফলভাবে তৈরি হয়েছে! এখন লগইন করুন।',
-        user: newUser,
+        message: 'একাউন্ট সফলভাবে তৈরি হয়েছে!',
+        token,
+        user: {
+          id: newUser._id.toString(),
+          name: newUser.name,
+          email: newUser.email,
+          role: newUser.role,
+        },
       },
       { status: 201 }
     );
   } catch (error: any) {
-    console.error('[Signup API Error]', error);
+    console.error('[Signup API Unhandled Error]', error);
     return NextResponse.json(
-      { error: 'সার্ভারে সমস্যা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।' },
+      {
+        error: error.message || 'সার্ভারে সমস্যা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।',
+        details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+      },
       { status: 500 }
     );
   }

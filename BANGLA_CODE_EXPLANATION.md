@@ -1,208 +1,243 @@
-# টাস্ক ম্যানেজার (Task Manager) - কোডের সম্পূর্ণ বাংলা ব্যাখ্যা 📚
+# টাস্ক ম্যানেজার ও টিম কোলাবোরেশন প্ল্যাটফর্ম - কোডের সম্পূর্ণ বাংলা ব্যাখ্যা 📚
 
-এই ডকুমেন্টে প্রজেক্টের প্রতিটি ফাইল, আর্কিটেকচার, ডাটাবেজ কোয়েরি এবং লজিকের লাইন-বাই-লাইন ও ফাংশনভিত্তিক বিস্তারিত বাংলা ব্যাখ্যা দেওয়া হয়েছে।
+এই ডকুমেন্টে প্রজেক্টের প্রতিটি ফাইল, আর্কিটেকচার, MongoDB মডেল, রোল-ভিত্তিক নীতি (RBAC), মাল্টি-অ্যাসাইনি, টিম মেনশন ও আলোচনা, থিম টগল এবং পাসওয়ার্ড রিসেট লজিকের লাইন-বাই-লাইন ও ফাংশনভিত্তিক বিস্তারিত বাংলা ব্যাখ্যা দেওয়া হয়েছে।
 
 ---
 
 ## সূচিপত্র (Table of Contents)
-1. [প্রজেক্টের ওভারভিউ ও টেকনোলজি স্ট্যাক](#১-প্রজেক্টের-ওভারভিউ-ও-টেকনোলজি-স্ট্যাক)
-2. [ডাটাবেজ আর্কিটেকচার ও স্কিমা (Raw PostgreSQL)](#২-ডাটাবেজ-আর্কিটেকচার-ও-স্কিমা)
-3. [ডাটাবেজ সংযোগ ও পুলিং (`src/lib/db.ts`)](#৩-ডাটাবেজ-সংযোগ-ও-পুলিং-srclibdbts)
-4. [অথেনটিকেশন সিস্টেম (`src/lib/auth.ts` ও এপিআই)](#৪-অথেনটিকেশন-সিস্টেম)
-5. [টাস্ক CRUD অপারেশন এপিআইসমূহ](#৫-টাস্ক-crud-অপারেশন-এপিআইসমূহ)
-6. [ইউজার ইন্টারফেস ও কম্পোনেন্টসমূহ](#৬-ইউজার-ইন্টারফেস-ও-কম্পোনেন্টসমূহ)
-7. [প্রিন্ট এবং PDF ও DOCX ডকুমেন্ট এক্সপোর্ট ইউটিলিটি (`src/lib/exportUtils.ts`)](#৭-প্রিন্ট-এবং-pdf-ও-docx-ডকুমেন্ট-এক্সপোর্ট-ইউটিলিটি-srclibexportutilsts)
-8. [কীভাবে প্রজেক্টটি রান করবেন](#৮-কীভাবে-প্রজেক্টটি-রান-করবেন)
+1. [প্রজেক্টের ওভারভিউ ও স্ট্যান্ডার্ড টাস্ক ম্যানেজার থিওরি](#১-প্রজেক্টের-ওভারভিউ-ও-স্ট্যান্ডার্ড-টাস্ক-ম্যানেজার-থিওরি)
+2. [MongoDB ডাটাবেজ মডেল ও স্কিমা (Mongoose)](#২-mongodb-ডাটাবেজ-মডেল-ও-স্কিমা)
+3. [রোল-ভিত্তিক অ্যাক্সেস কন্ট্রোল (RBAC - Security Matrix)](#৩-রোল-ভিত্তিক-অ্যাক্সেস-কন্ট্রোল-rbac)
+4. [টিম কোলাবোরেশন: মাল্টি-অ্যাসাইনি ও @মেনশন](#৪-টিম-কোলাবোরেশন-মাল্টি-অ্যাসাইনি-ও-মেনশন)
+5. [ডার্ক ও লাইট মোড টগল (Theme Management)](#৫-ডার্ক-ও-লাইট-মোড-টগল)
+6. [ইমেইল OTP ভিত্তিক পাসওয়ার্ড রিসেট ফ্লো](#৬-ইমেইল-otp-ভিত্তিক-পাসওয়ার্ড-রিসেট-ফ্লো)
+7. [Axios দিয়ে ডেটা ফেচিং ও এপিআইসমূহ](#৭-axios-দিয়ে-ডেটা-ফেচিং-ও-এপিআইসমূহ)
+8. [প্রিন্ট, PDF ও DOCX ডকুমেন্ট এক্সপোর্ট](#৮-প্রিন্ট-pdf-ও-docx-ডকুমেন্ট-এক্সপোর্ট)
+9. [JSON Web Token (JWT) ও ডুয়াল অথেনটিকেশন আর্কিটেকচার](#৯-json-web-token-jwt-ও-ডুয়াল-অথেনটিকেশন-আর্কিটেকচার)
+10. [রেট লিমিটার ও সাইবার সুরক্ষা](#১০-রেট-লিমিটার-ও-সাইবার-সুরক্ষা)
+11. [কীভাবে প্রজেক্টটি চালু করবেন](#১১-কীভাবে-প্রজেক্টটি-চালু-করবেন)
 
 ---
 
-## ১. প্রজেক্টের ওভারভিউ ও টেকনোলজি স্ট্যাক
+## ১. প্রজেক্টের ওভারভিউ ও স্ট্যান্ডার্ড টাস্ক ম্যানেজার থিওরি
 
-- **Next.js (App Router)**: ফুলস্ট্যাক রিয়্যাক্ট ফ্রেমওয়ার্ক যা একই সাথে সার্ভার সাইড এবং ক্লায়েন্ট সাইড হ্যান্ডল করে।
-- **TypeScript**: কোডের টাইপ সেফটি এবং বাগ প্রতিরোধের জন্য।
-- **Tailwind CSS**: আধুনিক ও রেসপনসিভ ইউজার ইন্টারফেস ডিজাইনের জন্য।
-- **PostgreSQL (`pg` / `node-postgres`)**: কোনো ORM (Prisma / Drizzle ইত্যাদি) ছাড়াই সরাসরি Raw SQL কোয়েরি চালানোর জন্য।
-- **NextAuth.js**: গুগল লগইন এবং ইমেইল/পাসওয়ার্ড ক্রেডেনশিয়ালস হ্যান্ডল করার জন্য।
-- **Bcryptjs**: ইউজার পাসওয়ার্ড এনক্রিপ্ট/হ্যাশ করার জন্য।
+আধুনিক সফটওয়্যার ইঞ্জিনিয়ারিং ও এজাইল মেথডোলজি অনুসারে একটি স্ট্যান্ডার্ড টাস্ক ম্যানেজমেন্ট প্ল্যাটফর্মে নিম্নলিখিত স্তম্ভগুলো অন্তর্ভুক্ত থাকে:
+
+1. **Core Task Management (MVP Lifecycle)**:
+   - **অবস্থা (Status)**:
+     - `pending`: কাজ শুরু হয়নি (To Do / Backlog)।
+     - `in_progress`: কাজ বর্তমানে চলমান।
+     - `in_review`: কাজটি সম্পন্ন হয়েছে এবং টিম লিড/এডমিনের পর্যালোচনার অপেক্ষায়।
+     - `completed`: কাজ সফলভাবে সম্পন্ন হয়েছে।
+   - **অগ্রাধিকার (Priority Matrix)**:
+     - `low`: সাধারণ গুরুত্ব।
+     - `medium`: মাঝারি গুরুত্ব।
+     - `high`: উচ্চ অগ্রাধিকার।
+     - `urgent`: অতি জরুরি (Emergency)।
+   - **সময়সীমা ও মেটাডাটা**: Due Date, Tags/Labels এবং তৈরিকৃত ও আপডেটেড টাইমস্ট্যাম্প।
+2. **Community & Shared Visibility**:
+   - প্ল্যাটফর্মের যেকোনো ব্যবহারকারী সমস্ত পাবলিক টাস্ক দেখতে পারে।
+   - প্রতিটি টাস্কে আপলোডারের নাম (`uploaderName`), ইমেইল এবং প্রোফাইল ব্যাজ ট্রেস হিসেবে সংরক্ষিত থাকে।
 
 ---
 
-## ২. ডাটাবেজ আর্কিটেকচার ও স্কিমা
+## ২. MongoDB ডাটাবেজ মডেল ও স্কিমা
 
-### টেবিল ১: `users` (ব্যবহারকারী টেবিল)
-```sql
-CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,                          -- ইউনিক অটো-ইনক্রিমেন্ট আইডি
-    name VARCHAR(255) NOT NULL,                     -- ইউজারের পুরো নাম
-    email VARCHAR(255) UNIQUE NOT NULL,             -- ইউনিক ইমেইল এড্রেস
-    password VARCHAR(255),                          -- bcryptjs দিয়ে হ্যাশ করা পাসওয়ার্ড (গুগল লগইনে নাল হতে পারে)
-    image TEXT,                                     -- প্রোফাইল ছবির লিংক (গুগল থেকে প্রাপ্ত)
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP -- তৈরির সময়
-);
+PostgreSQL রিলেশনাল ডাটাবেজ সম্পূর্ণ পরিবর্তন করে **MongoDB (Mongoose)** ব্যবহার করা হয়েছে।
+
+### ক. `User` মডেল (`src/models/User.ts`)
+```typescript
+const UserSchema = new Schema({
+  name: { type: String, required: true },
+  email: { type: String, required: true, unique: true },
+  password: { type: String }, // গুগল ইউজারদের ক্ষেত্রে অপশনাল
+  image: { type: String, default: null },
+  role: { type: String, enum: ['admin', 'member', 'viewer'], default: 'member' },
+  resetOtp: { type: String, default: null },
+  resetOtpExpires: { type: Date, default: null },
+}, { timestamps: true });
+```
+- **ব্যাখ্যা**: এতে ইউজারের মৌলিক তথ্য ছাড়াও তার রোল এবং পাসওয়ার্ড রিসেট করার জন্য ৬-সংখ্যার ওটিপি ও ওটিপির ১০ মিনিটের মেয়াদ সংরক্ষিত থাকে।
+
+### খ. `Task` মডেল (`src/models/Task.ts`)
+```typescript
+const TaskSchema = new Schema({
+  title: { type: String, required: true },
+  description: { type: String, default: '' },
+  status: { type: String, enum: ['pending', 'in_progress', 'in_review', 'completed'], default: 'pending' },
+  priority: { type: String, enum: ['low', 'medium', 'high', 'urgent'], default: 'medium' },
+  dueDate: { type: String, default: null },
+  tags: [{ type: String }],
+  
+  // আপলোডার ট্রেস (Trace of Uploader)
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  uploaderName: { type: String, required: true },
+  uploaderEmail: { type: String, required: true },
+  uploaderImage: { type: String },
+
+  // একক বা একাধিক অ্যাসাইনি (Multi-Assignees)
+  assignees: [{
+    userId: { type: Schema.Types.ObjectId, ref: 'User' },
+    name: { type: String, required: true },
+    email: { type: String, required: true },
+    image: { type: String }
+  }],
+
+  // কমেন্টস ও টিম মেনশন
+  comments: [{
+    userId: { type: Schema.Types.ObjectId, ref: 'User' },
+    userName: { type: String, required: true },
+    userImage: { type: String },
+    text: { type: String, required: true },
+    mentions: [{ type: String }],
+    createdAt: { type: Date, default: Date.now }
+  }]
+}, { timestamps: true });
 ```
 
-### টেবিল ২: `tasks` (টাস্ক টেবিল)
-```sql
-CREATE TABLE IF NOT EXISTS tasks (
-    id SERIAL PRIMARY KEY,                          -- ইউনিক টাস্ক আইডি
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- কোন ইউজারের টাস্ক (Foreign Key)
-    title VARCHAR(255) NOT NULL,                    -- টাস্কের শিরোনাম
-    description TEXT,                               -- বিস্তারিত বিবরণ
-    status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')), -- অবস্থা
-    priority VARCHAR(50) DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),            -- অগ্রাধিকার
-    due_date DATE,                                  -- শেষ করার সময়সীমা
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-> **লক্ষণীয় বিষয়**: `ON DELETE CASCADE` ব্যবহার করায় কোনো ইউজার একাউন্ট মুছে ফেললে তার সমস্ত টাস্ক ডাটাবেজ থেকে স্বয়ংক্রিয়ভাবে মুছে যাবে।
+### গ. কানেকশন ক্যাশ ও কানেকশন পুলিং (`src/lib/mongodb.ts`)
+MongoDB Atlas ফ্রি ও শেয়ার্ড ক্লাস্টারের কানেকশন লিমিট (৫০০ কানেকশন) যাতে দ্রুত শেষ না হয়ে যায়, সেজন্য অপ্টিমাইজড কানেকশন ক্যাশ কনফিগারেশন করা হয়েছে:
+1. **`maxPoolSize: 10`**: Mongoose-এর ডিফল্ট ১০০ কানেকশনের পরিবর্তে মাত্র ১০টি কানেকশন পুল তৈরি করে, ফলে ক্লাস্টারের লিমিট সুরক্ষিত থাকে।
+2. **`minPoolSize: 1`**: ১টি ওয়ার্ম কানেকশন সদা জাগ্রত রাখে যাতে কুয়েরি দ্রুত সম্পন্ন হয়।
+3. **`maxIdleTimeMS: 30000`**: কোনো কানেকশন ৩০ সেকেন্ডের বেশি অব্যবহৃত বা অলস পড়ে থাকলে স্বয়ংক্রিয়ভাবে ক্লাস্টারে ছেড়ে দেওয়া হয়।
+4. **`globalThis` ক্যাশ Singleton**: Next.js সার্ভারলেস ও ডেভেলপমেন্ট হট-মডিউল রিলোডে (HMR) যেন প্রতি কোড সেভে নতুন কানেকশন তৈরি না হয়, সেজন্য `globalThis.mongooseCache` ব্যবহার করে পূর্বের কানেকশন পুনঃব্যবহার করা হয়।
+5. **`readyState` ভ্যালিডেশন**: কানেকশন ড্রপ হলে বা সংযোগ বিচ্ছিন্ন হলে ক্যাশ স্বয়ংক্রিয়ভাবে শূন্য হয়ে নতুন কানেকশন প্রস্তুত করে।
+6. **Graceful Shutdown**: সার্ভার রিস্টার্ট বা বন্ধ হলে `SIGINT`/`SIGTERM` হ্যান্ডলার সক্রিয় কানেকশন অবিলম্বে রিলিজ করে।
 
 ---
 
-## ৩. ডাটাবেজ সংযোগ ও পুলিং (`src/lib/db.ts`)
+## ৩. রোল-ভিত্তিক অ্যাক্সেস কন্ট্রোল (RBAC)
+
+সিস্টেমে ৩টি সুনির্দিষ্ট ভূমিকা (Role) রয়েছে:
+
+| ভূমিকা (Role) | টাস্ক দেখা (Read) | টাস্ক তৈরি (Create) | টাস্ক এডিট (Update) | টাস্ক ডিলিট (Delete) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`admin`** | ✅ সম্পূর্ণ | ✅ যেকোনো | ✅ যেকোনো টাস্ক ও অ্যাসাইনি | ✅ যেকোনো টাস্ক |
+| **`member`** | ✅ সম্পূর্ণ | ✅ নিজের | ✅ নিজের তৈরি বা অ্যাসাইন করা | ✅ শুধুমাত্র নিজের তৈরি |
+| **`viewer`** | ✅ রিড-অনলি | ❌ নিষেধ | ❌ নিষেধ | ❌ নিষেধ |
+
+> **স্বয়ংক্রিয় প্রমোশন**: ডাটাবেজে প্রথম নিবন্ধিত ইউজারকে স্বয়ংক্রিয়ভাবে `admin` রোল প্রদান করা হয়।
+
+---
+
+## ৪. টিম কোলাবোরেশন: মাল্টি-অ্যাসাইনি ও @মেনশন
+
+1. **মাল্টি-অ্যাসাইনি (Multi-Assignees)**:
+   - টাস্ক তৈরি বা এডিটের সময় `TaskModal`-এ টিম মেম্বারদের তালিকা প্রদর্শিত হয়।
+   - চেকবক্স বা ক্লিক করে একক বা একাধিক সহকর্মীকে নির্দিষ্ট টাস্কে যুক্ত করা যায়।
+   - ড্যাশবোর্ডে **"আমাকে নির্ধারিত (Assigned to Me)"** ট্যাবে ক্লিক করলে সেই ইউজারকে দেয়া সমস্ত টাস্ক তাৎক্ষণিক ফিল্টার হয়ে যায়।
+2. **টিম কমেন্টস ও @মেনশন (`TaskDetailsModal.tsx`)**:
+   - যেকোনো টাস্ক কার্ডের মেসেজ আইকনে ক্লিক করলে আলোচনা থ্রেড ওপেন হয়।
+   - কমেন্টের ভেতর `@নাম` (যেমন: `@anwar`) লিখলে তা স্বয়ংক্রিয়ভাবে সনাক্ত হয় এবং কমেন্ট বোর্ডে হাইলাইট হয়ে প্রদর্শিত হয়।
+
+---
+
+## ৫. ডার্ক ও লাইট মোড টগল
+
+- **ডিফল্ট মান**: ব্যবহারকারীর রিকোয়ারমেন্ট অনুযায়ী ডিফল্ট মোড হলো **Light Mode**।
+- **`ThemeProvider.tsx`**: React Context ব্যবহার করে `localStorage`-এ থিম স্টেট সেভ করে রাখে।
+- **`ThemeToggle.tsx`**: হেডার এবং সাইনআপ/লগইন স্ক্রিনে সান (Sun) ও মুন (Moon) আইকন সম্বলিত বাটন থাকে।
+- ডার্ক মোড অন করলে `document.documentElement` এ `dark` ক্লাস যুক্ত হয় এবং Tailwind CSS এর মাধ্যমে পুরো সাইটের কালার স্কিম মসৃণভাবে পরিবর্তিত হয়।
+
+---
+
+## ৬. ইমেইল OTP ভিত্তিক পাসওয়ার্ড রিসেট ফ্লো
+
+1. **ধাপ ১ - ওটিপি রিকোয়েস্ট (`/api/auth/forgot-password`)**:
+   - ইউজার তার ইমেইল প্রদান করলে ব্যাকএন্ডে ক্রিপ্টোগ্রাফিক ৬-ডিজিটের সংখ্যাযুক্ত ওটিপি তৈরি হয়:
+     ```typescript
+     const otp = Math.floor(100000 + Math.random() * 900000).toString();
+     ```
+   - ওটিপির এক্সপায়ারেশন সময় সেট করা হয় বর্তমান সময়ের ১০ মিনিট পর (`Date.now() + 10 * 60 * 1000`)।
+   - `nodemailer` দিয়ে ইউজারের ইমেইলে ওটিপি পাঠানো হয়।
+   - **ডেভ-ফ্রেন্ডলি ফলব্যাক**: যদি `.env.local` এ কোনো SMTP ক্রেডেনশিয়ালস না থাকে, তবে টার্মিনাল কনসোলে ওটিপি প্রিন্ট হয় যাতে লোকাল টেস্টিং বাধাগ্রস্ত না হয়।
+2. **ধাপ ২ - ওটিপি ভেরিফিকেশন ও পাসওয়ার্ড আপডেট (`/api/auth/reset-password`)**:
+   - ইউজার ওটিপি এবং নতুন পাসওয়ার্ড ইনপুট দেয়।
+   - ওটিপি সঠিক ও মেয়াদোত্তীর্ণ না হলে `bcryptjs.hash(newPassword, 10)` দিয়ে পাসওয়ার্ড হ্যাশ করে ডাটাবেজে সংরক্ষণ করা হয়।
+
+---
+
+## ৭. Axios দিয়ে ডেটা ফেচিং ও এপিআইসমূহ
+
+ফ্রন্টএন্ডে নেটিভ `fetch()` এর পরিবর্তে **Axios** ক্লায়েন্ট (`src/lib/api.ts`) ব্যবহার করা হয়েছে:
 
 ```typescript
-import { Pool, QueryResult, QueryResultRow } from 'pg';
-```
+import api from '@/lib/api';
 
-### ব্যাখ্যা:
-1. **Connection Pool (`new Pool(...)`)**: 
-   - প্রতি রিকোয়েস্টে ডাটাবেসের সাথে নতুন TCP কানেকশন খোলা খুবই ব্যয়বহুল। কানেকশন পুল পূর্বেই তৈরি থাকা কানেকশনগুলোকে রি-ইউজ করে, ফলে অ্যাপ্লিকেশন অতি দ্রুত কাজ করে।
-2. **Singleton Pattern (`global._pgPool`)**:
-   - Next.js ডেভেলপমেন্ট মোডে Hot Module Replacement (HMR) এর কারণে কোড প্রতিবার রি-রেন্ডার হয়। সিঙ্গেলটন প্যাটার্ন নিশ্চিত করে যে মেমোরিতে অতিরিক্ত পুল তৈরি হয়ে ডাটাবেস ক্র্যাশ না করে।
-3. **`query(text, params)` হেল্পার ফাংশন**:
-   - এটি একটি জেনেরিক ফাংশন যা যেকোনো SQL কোয়েরি এক্সিকিউট করে।
-   - **SQL Injection Prevention**: আমরা কখনোই স্ট্রিং কনক্যাটেনেশন (`SELECT * FROM users WHERE email = '` + email + `'`) করি না। বরং `$1, $2` ইত্যাদি প্যারামিটারাইজড প্লেসহোল্ডার ব্যবহার করি যা ডেটাকে কোয়েরির অংশ হতে আলাদা রাখে।
+// টাস্ক ফেচ
+const res = await api.get('/api/tasks', { params: { filter: 'all', status: 'in_progress' } });
 
----
+// নতুন টাস্ক তৈরি
+await api.post('/api/tasks', taskData);
 
-## ৪. অথেনটিকেশন সিস্টেম
+// টাস্ক স্ট্যাটাস পরিবর্তন
+await api.patch(`/api/tasks/${taskId}`, { status: 'completed' });
 
-### ক. ইউজার রেজিস্ট্রেশন এপিআই (`src/app/api/auth/signup/route.ts`)
-1. ক্লায়েন্ট থেকে পাঠানো `name`, `email`, `password` রিসিভ করে।
-2. ইমেইলটি আগে ডাটাবেজে রয়েছে কি না তা চেক করতে কুয়েরি করা হয়:
-   ```sql
-   SELECT id FROM users WHERE email = $1 LIMIT 1;
-   ```
-3. পাসওয়ার্ডকে `bcrypt.hash(password, 10)` দিয়ে হ্যাশ করে নিরাপদে ডাটাবেসে সেভ করা হয়:
-   ```sql
-   INSERT INTO users (name, email, password) VALUES ($1, $2, $3) RETURNING id, name, email;
-   ```
-
-### খ. লগইন ও সেশন হ্যান্ডলিং (`src/lib/auth.ts`)
-1. **Credentials Provider**:
-   - ইউজার ইমেইল ও পাসওয়ার্ড দিলে ডাটাবেজ থেকে ইউজার খোঁজা হয়:
-     ```sql
-     SELECT * FROM users WHERE email = $1 LIMIT 1;
-     ```
-   - `bcrypt.compare(credentials.password, user.password)` দিয়ে পাসওয়ার্ড সঠিক কি না যাচাই করা হয়।
-2. **Google OAuth Provider**:
-   - ব্যবহারকারী "Google দিয়ে সাইন ইন" বাটনে ক্লিক করলে গুগল থেকে নাম ও ইমেইল আসে।
-   - `signIn` কলব্যাকে চেক করা হয় ইউজারটি পূর্বে এসেছে কি না। না থাকলে Raw SQL দিয়ে স্বয়ংক্রিয়ভাবে ইউজার টেবিলে যোগ করা হয়:
-     ```sql
-     INSERT INTO users (name, email, image) VALUES ($1, $2, $3) RETURNING id;
-     ```
-3. **JWT ও Session কলব্যাক**:
-   - ইউজারের ডাটাবেজ `id` টোকেন এবং সেশনে যুক্ত করে দেওয়া হয়, যেন সব এপিআই রুটে `session.user.id` দিয়ে ইউজারের টাস্ক ফিল্টার করা যায়।
-
----
-
-## ৫. টাস্ক CRUD অপারেশন এপিআইসমূহ
-
-### ক. টাস্ক লিস্ট ও স্ট্যাটিস্টিক্স আনা (`GET /api/tasks`)
-- লগইন করা ইউজারের নিজস্ব টাস্ক পাওয়ার কোয়েরি:
-  ```sql
-  SELECT id, user_id, title, description, status, priority, 
-         TO_CHAR(due_date, 'YYYY-MM-DD') as due_date, 
-         created_at, updated_at
-  FROM tasks
-  WHERE user_id = $1 AND status = $2 ...
-  ORDER BY created_at DESC;
-  ```
-- টাস্কের পরিসংখ্যান (Stats) লাইভ হিসাব করার কোয়েরি:
-  ```sql
-  SELECT 
-    COUNT(*)::int AS total,
-    COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
-    COUNT(*) FILTER (WHERE status = 'in_progress')::int AS in_progress,
-    COUNT(*) FILTER (WHERE status = 'completed')::int AS completed
-  FROM tasks
-  WHERE user_id = $1;
-  ```
-
-### খ. নতুন টাস্ক তৈরি (`POST /api/tasks`)
-```sql
-INSERT INTO tasks (user_id, title, description, status, priority, due_date)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING *;
-```
-
-### গ. টাস্ক আপডেট ও স্ট্যাটাস পরিবর্তন (`PUT / PATCH /api/tasks/[id]`)
-- টাস্কের ডেটা পরিবর্তন করার কোয়েরি:
-  ```sql
-  UPDATE tasks 
-  SET title = $1, description = $2, status = $3, priority = $4, due_date = $5, updated_at = CURRENT_TIMESTAMP
-  WHERE id = $6 AND user_id = $7
-  RETURNING *;
-  ```
-  *(এখানে `AND user_id = $7` দেওয়ার কারণে অন্য কোনো ইউজার অন্যের টাস্ক মডিফাই করতে পারবে না)*
-
-### ঘ. টাস্ক মুছে ফেলা (`DELETE /api/tasks/[id]`)
-```sql
-DELETE FROM tasks WHERE id = $1 AND user_id = $2 RETURNING id;
+// টাস্ক ডিলিট
+await api.delete(`/api/tasks/${taskId}`);
 ```
 
 ---
 
-## ৬. ইউজার ইন্টারফেস ও কম্পোনেন্টসমূহ
+## ৮. প্রিন্ট, PDF ও DOCX ডকুমেন্ট এক্সপোর্ট
 
-1. **`Navbar.tsx`**: টপ নেভিগেশন বার যাতে লগইন ইউজারের ছবি/নাম, নতুন টাস্ক বাটন এবং লগআউট সুবিধা রয়েছে।
-2. **`TaskCard.tsx`**: প্রতিটি টাস্ক সুন্দর কার্ড আকারে দেখায়। এতে স্ট্যাটাস পরিবর্তনের বোতাম, অগ্রাধিকারের রঙ (High = লাল, Medium = হলুদ, Low = সবুজ) এবং এডিট/ডিলিট বোতাম রয়েছে।
-3. **`TaskModal.tsx`**: নতুন টাস্ক যোগ করতে বা পূর্বে তৈরি করা টাস্ক সম্পাদনা করতে এই ডায়ালগ মোডালটি ব্যবহৃত হয়।
-4. **`TaskFilter.tsx`**: রিয়েলটাইম সার্চবার এবং স্ট্যাটাস ও প্রায়োরিটি ড্রপডাউন ফিল্টার।
-5. **`dashboard/page.tsx`**: মূল ড্যাশবোর্ড স্ক্রিন যাতে সকল তথ্যের ওভারভিউ এবং নোটিফিকেশন সিস্টেম ইন্টিগ্রেটেড রয়েছে।
-
----
-
-## ৭. প্রিন্ট এবং PDF ও DOCX ডকুমেন্ট এক্সপোর্ট ইউটিলিটি (`src/lib/exportUtils.ts`)
-
-এই প্রজেক্টে প্রতিটি টাস্ককে বিভিন্ন ফরম্যাটে প্রিন্ট ও ডাউনলোড করার সুবিধা রয়েছে:
-
-### ক. একক টাস্ক PDF ডাউনলোড (`exportTaskToPDF`)
-- `jspdf` এবং `jspdf-autotable` লাইব্রেরি ব্যবহার করে স্ট্যান্ডার্ড A4 সাইজের দৃষ্টিনন্দন PDF তৈরি করা হয়।
-- এতে স্বয়ংক্রিয়ভাবে প্রজেক্ট হেডার, জেনারেশন তারিখ, টাস্ক আইডি, শিরোনাম, স্ট্যাটাস, অগ্রাধিকার, ডিউ ডেট এবং পূর্ণ বিবরণ সংবলিত একটি গ্রিড টেবিল ও বিবরণ ব্লক তৈরি হয়।
-
-### খ. একক টাস্ক Word Document (.docx) ডাউনলোড (`exportTaskToDOCX`)
-- `docx` লাইব্রেরি ব্যবহার করে সত্যিকারের মাইক্রোসফট ওয়ার্ড(`.docx`) ফাইল জেনারেট করা হয়।
-- এতে হেডিং স্টাইল, টেবিল সেল ফরম্যাটিং এবং বিবরণ যুক্ত থাকে যা MS Word, Google Docs বা LibreOffice এ সরাসরি ওপেন করা যায়।
-
-### গ. সরাসরি প্রিন্ট ভিউ (`printTask`)
-- ব্রাউজারের প্রিন্ট ডায়ালগ (`window.print()`) চালু করার জন্য একটি আলাদা প্রিন্ট-ফ্রেন্ডলি HTML লেআউট তৈরি করে প্রিন্ট উইন্ডো ওপেন করে। এর মাধ্যমে ইউজার সরাসরি প্রিন্টারে প্রিন্ট বা "Save as PDF" করতে পারে।
-
-### ঘ. সকল টাস্কের PDF সারাংশ রিপোর্ট (`exportAllTasksToPDF`)
-- ড্যাশবোর্ডের সমস্ত টাস্কের একটি সংক্ষিপ্ত ল্যান্ডস্কেপ (Landscape) টেবিল রিপোর্ট তৈরি করে PDF আকারে ডাউনলোড করা যায়।
+- **PDF ডাউনলোড (`exportTaskToPDF`)**: `jspdf` এবং `jspdf-autotable` ব্যবহার করে টাস্ক আইডি, আপলোডারের নাম, অ্যাসাইনি তালিকা, অগ্রাধিকার, ডিউ ডেট ও পূর্ণ বিবরণ সংবলিত একটি A4 সাইজের PDF ডকুমেন্ট তৈরি হয়।
+- **Word DOCX ডাউনলোড (`exportTaskToDOCX`)**: `docx` লাইব্রেরি ব্যবহার করে সত্যিকারের মাইক্রোসফট ওয়ার্ড ফাইল জেনারেট করা হয়।
+- **সরাসরি প্রিন্ট ভিউ (`printTask`)**: ব্রাউজারের প্রিন্ট ডায়ালগ চালু করার জন্য ক্লিন প্রিন্ট ভিউ ওপেন হয়।
+- **সম্মিলিত PDF রিপোর্ট (`exportAllTasksToPDF`)**: ড্যাশবোর্ডের উপরে থাকা "PDF রিপোর্ট" বাটনে ক্লিক করে সমস্ত টাস্কের একটি সম্মিলিত টেবিল সারাংশ ডাউনলোড করা যায়।
 
 ---
 
-## ৮. কীভাবে প্রজেক্টটি রান করবেন
+## ৯. JSON Web Token (JWT) ও ডুয়াল অথেনটিকেশন আর্কিটেকচার
 
-### ১. ডাটাবেজ ইনিশিয়ালাইজেশন
+এই প্রজেক্টে **ডুয়াল অথেনটিকেশন (Dual Auth Architecture)** বাস্তবায়ন করা হয়েছে:
+
+### ক. JWT টোকেন জেনারেটর ও ভেরিফায়ার (`src/lib/jwt.ts`)
+- `signToken(payload, '7d')`: ইউজারের আইডি, ইমেইল, নাম ও রোল দিয়ে ৭ দিনের জন্য ক্রিপ্টোগ্রাফিক্যালি সাইন্ড JWT টোকেন জেনারেট করে।
+- `verifyToken(token)`: ইনকামিং Bearer টোকেন ভ্যালিডেট ও ডিকোড করে।
+- `extractTokenFromHeader(request)`: `Authorization: Bearer <token>` হেডার থেকে টোকেনটি সংগ্রহ করে।
+
+### খ. ডুয়াল অথেনটিকেশন হেল্পার (`src/lib/authHelper.ts`)
+- `getAuthUser(request)`: এটি প্রথমে হেডার থেকে Bearer JWT টোকেন খোঁজে।
+- হেডার না থাকলে ব্রাউজারের সেশন কুকি (`getServerSession`) থেকে তথ্য নিয়ে ইউজার ভেরিফাই করে।
+- ফলে একই API ব্রাউজার ফ্রন্টএন্ড এবং মোবাইল অ্যাপ/পোস্টম্যান উভয় মাধ্যম থেকেই কাজ করতে পারে।
+- ইউজার চাইলে `/api/auth/token` এন্ডপয়েন্টে কল করে সরাসরি এক্সটার্নাল কাজের জন্য JWT টোকেন সংগ্রহ করতে পারে।
+
+---
+
+## ১০. রেট লিমিটার ও সাইবার সুরক্ষা (`src/lib/rateLimiter.ts`)
+
+ব্রুট-ফোর্স (Brute-force) পাসওয়ার্ড ক্র্যাকিং, ওটিপি স্প্যামিং এবং ডিডস (DDoS) প্রতিরোধে **Sliding Window Rate Limiter** তৈরি করা হয়েছে:
+
+1. **আইপি ট্র্যাকিং**: রিকোয়েস্টের `x-forwarded-for` বা `x-real-ip` হেডার থেকে ক্লায়েন্টের আইপি সংগ্রহ করা হয়।
+2. **রেট লিমিট পলিসিসমূহ**:
+   - **OTP & Password Reset (`OTP_PASSWORD_RESET`)**: ১৫ মিনিটে সর্বোচ্চ ৫টি রিকোয়েস্ট।
+   - **User Signup (`SIGNUP`)**: ১ ঘণ্টায় সর্বোচ্চ ১০টি রেজিস্ট্রেশন।
+   - **General Tasks API (`GENERAL_API`)**: ১ মিনিটে সর্বোচ্চ ৬০টি রিকোয়েস্ট।
+3. **HTTP 429 Too Many Requests রেসপন্স**:
+   - সীমা অতিক্রম করলে স্বয়ংক্রিয়ভাবে ৪২৯ স্ট্যাটাস কোড সহ রেসপন্স যায়।
+   - এতে `Retry-After` এবং `X-RateLimit-Reset` হেডার পাঠানো হয় যাতে ক্লায়েন্ট জানতে পারে ঠিক কত সেকেন্ড পর পুনরায় রিকোয়েস্ট পাঠানো যাবে।
+
+---
+
+## ১১. কীভাবে প্রজেক্টটি চালু করবেন
+
+### ১. এনভায়রনমেন্ট ভ্যারিয়েবল সেটআপ (`.env.local`)
+`.env.local` ফাইলে আপনার অনলাইন MongoDB Atlas সংযোগ স্ট্রিং দিন:
+```env
+MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxx.mongodb.net/taskDB?retryWrites=true&w=majority
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=task_manager_secret_key_84930291_secure_session_key
+JWT_SECRET=task_manager_jwt_secret_key_secure_2026
+```
+
+### ২. মঙ্গোডিবি সংযোগ টেস্ট করা
 ```bash
-npm run db:init
+npm run db:seed
 ```
-*(এটি স্বয়ংক্রিয়ভাবে লোকাল পোস্টগ্রেসে `taskDB` তৈরি করবে এবং প্রয়োজনীয় টেবিল সেটআপ করবে)*
 
-### ২. ডেভেলপমেন্ট সার্ভার চালু
+### ৩. ডেভেলপমেন্ট সার্ভার চালু
 ```bash
 npm run dev
 ```
-এরপর ব্রাউজারে প্রবেশ করুন: [http://localhost:3000](http://localhost:3000)
-
-### ৩. গুগল লগইন সেটআপ (ঐচ্ছিক)
-গুগল লগইন কাজ করানোর জন্য [Google Cloud Console](https://console.cloud.google.com/) এ গিয়ে OAuth 2.0 Client ID তৈরি করুন এবং `.env.local` ফাইলে যুক্ত করুন:
-```env
-GOOGLE_CLIENT_ID=আপনার_ক্লায়েন্ট_আইডি
-GOOGLE_CLIENT_SECRET=আপনার_ক্লায়েন্ট_সিক্রেট
-```
-Authorized Redirect URI হিসেবে সেট করুন: `http://localhost:3000/api/auth/callback/google`
+ব্রাউজারে ওপেন করুন: **[http://localhost:3000](http://localhost:3000)**

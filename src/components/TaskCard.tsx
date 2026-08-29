@@ -1,15 +1,12 @@
 'use client';
 
 /**
- * TaskCard Component (একক টাস্ক কার্ড)
- * ------------------------------------
+ * TaskCard Component (একক টাস্ক কার্ড - i18n & RBAC)
+ * ----------------------------------------------------
  * বাংলা ব্যাখ্যা:
- * এই কম্পোনেন্টটি প্রতিটি টাস্কের বিস্তারিত দেখায় এবং এখান থেকে:
- * - টাস্ক এডিট ও ডিলিট করা যায়
- * - স্ট্যাটাস সম্পন্ন/অপেক্ষমান করা যায়
- * - সরাসরি প্রিন্ট (Print) করা যায়
- * - PDF ফরম্যাটে ডাউনলোড করা যায়
- * - Microsoft Word (.docx) ডকুমেন্ট ফরম্যাটে ডাউনলোড করা যায়
+ * এই কার্ডটিতে প্রতিটি টাস্কের শিরোনাম, বিবরণ, আপলোডারের ট্রেস,
+ * অ্যাসাইনিদের তালিকা, অগ্রাধিকার ও স্ট্যাটাস প্রদর্শিত হয়।
+ * ব্যবহারকারীর নির্বাচিত ভাষা অনুযায়ী পরিষ্কার একক ভাষায় সব প্রদর্শিত হয়।
  */
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -27,73 +24,116 @@ import {
   FileType,
   ChevronDown,
   Download,
+  Users,
+  MessageSquare,
+  Flame,
+  FileSearch,
 } from 'lucide-react';
 import { exportTaskToPDF, exportTaskToDOCX, printTask } from '@/lib/exportUtils';
+import { useLanguage } from './LanguageProvider';
 
 interface TaskCardProps {
   task: Task;
+  currentUserId?: string;
+  currentUserRole?: string;
   onEdit: (task: Task) => void;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
   onToggleStatus: (task: Task) => void;
+  onViewDetails: (task: Task) => void;
 }
 
-// প্রায়োরিটি ব্যাজ স্টাইল হেল্পার
-const getPriorityBadge = (priority: TaskPriority) => {
-  switch (priority) {
-    case 'high':
-      return {
-        label: 'জরুরি (High)',
-        className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
-      };
-    case 'medium':
-      return {
-        label: 'মাঝারি (Medium)',
-        className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
-      };
-    case 'low':
-    default:
-      return {
-        label: 'সাধারণ (Low)',
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
-      };
-  }
-};
-
-// স্ট্যাটাস ব্যাজ স্টাইল হেল্পার
-const getStatusBadge = (status: TaskStatus) => {
-  switch (status) {
-    case 'completed':
-      return {
-        label: 'সম্পন্ন',
-        className: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
-        icon: CheckCircle2,
-      };
-    case 'in_progress':
-      return {
-        label: 'চলমান',
-        className: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
-        icon: Clock,
-      };
-    case 'pending':
-    default:
-      return {
-        label: 'অপেক্ষমান',
-        className: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
-        icon: Circle,
-      };
-  }
-};
-
-export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: TaskCardProps) {
+export default function TaskCard({
+  task,
+  currentUserId,
+  currentUserRole,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+  onViewDetails,
+}: TaskCardProps) {
+  const { t } = useLanguage();
   const [showExportMenu, setShowExportMenu] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // প্রায়োরিটি ব্যাজ
+  const getPriorityBadge = (priority: TaskPriority) => {
+    switch (priority) {
+      case 'urgent':
+        return {
+          label: t('priority_urgent'),
+          className: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900',
+          icon: Flame,
+        };
+      case 'high':
+        return {
+          label: t('priority_high'),
+          className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
+          icon: AlertCircle,
+        };
+      case 'medium':
+        return {
+          label: t('priority_medium'),
+          className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
+          icon: Clock,
+        };
+      case 'low':
+      default:
+        return {
+          label: t('priority_low'),
+          className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
+          icon: Circle,
+        };
+    }
+  };
+
+  // স্ট্যাটাস ব্যাজ
+  const getStatusBadge = (status: TaskStatus) => {
+    switch (status) {
+      case 'completed':
+        return {
+          label: t('status_completed'),
+          className: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
+          icon: CheckCircle2,
+        };
+      case 'in_review':
+        return {
+          label: t('status_in_review'),
+          className: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
+          icon: FileSearch,
+        };
+      case 'in_progress':
+        return {
+          label: t('status_in_progress'),
+          className: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+          icon: Clock,
+        };
+      case 'pending':
+      default:
+        return {
+          label: t('status_pending'),
+          className: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
+          icon: Circle,
+        };
+    }
+  };
 
   const priorityInfo = getPriorityBadge(task.priority);
   const statusInfo = getStatusBadge(task.status);
   const StatusIcon = statusInfo.icon;
+  const PriorityIcon = priorityInfo.icon;
   const isCompleted = task.status === 'completed';
 
-  // বাইরে ক্লিক করলে ড্রপডাউন বন্ধ হওয়া
+  const taskId = (task._id || task.id || '') as string;
+  const isOwner = currentUserId && task.userId && task.userId.toString() === currentUserId;
+  const isAdmin = currentUserRole === 'admin';
+  const isAssignee =
+    currentUserId &&
+    task.assignees &&
+    task.assignees.some((a) => a.userId && a.userId.toString() === currentUserId);
+
+  const canEdit = isAdmin || isOwner || isAssignee;
+  const canDelete = isAdmin || isOwner;
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -104,11 +144,10 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // ডিউ ডেট অতীত হয়ে গেছে কি না চেক
   const isOverdue =
-    task.due_date &&
+    task.dueDate &&
     !isCompleted &&
-    new Date(task.due_date).setHours(0, 0, 0, 0) < new Date().setHours(0, 0, 0, 0);
+    new Date(task.dueDate).setHours(0, 0, 0, 0) < new Date().setHours(0, 0, 0, 0);
 
   return (
     <div
@@ -120,13 +159,15 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
           : 'border-slate-200 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900'
       }`}
     >
+      {/* কার্ড হেডার */}
       <div className="flex items-start justify-between gap-3">
-        {/* চেকবক্স ও টাইটেল */}
         <div className="flex items-start gap-3 flex-1">
+          {/* স্ট্যাটাস পরিবর্তন চেকবক্স */}
           <button
             onClick={() => onToggleStatus(task)}
-            className="mt-0.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition shrink-0"
-            title={isCompleted ? 'পুনরায় ওপেন করুন' : 'সম্পন্ন মার্ক করুন'}
+            disabled={!canEdit}
+            className="mt-0.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition shrink-0 disabled:opacity-50 cursor-pointer"
+            title={canEdit ? (isCompleted ? t('reopen_task') : t('mark_completed')) : t('only_owner_admin_edit')}
           >
             {isCompleted ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-100 dark:fill-emerald-950" />
@@ -135,7 +176,7 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
             )}
           </button>
 
-          <div className="flex-1">
+          <div className="flex-1 cursor-pointer" onClick={() => onViewDetails(task)}>
             <h3
               className={`text-base font-semibold text-slate-900 dark:text-white transition ${
                 isCompleted ? 'line-through text-slate-400 dark:text-slate-500' : ''
@@ -146,7 +187,7 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
 
             {task.description && (
               <p
-                className={`mt-1.5 text-sm text-slate-600 dark:text-slate-400 line-clamp-3 whitespace-pre-line ${
+                className={`mt-1.5 text-sm text-slate-600 dark:text-slate-400 line-clamp-2 whitespace-pre-line ${
                   isCompleted ? 'text-slate-400 dark:text-slate-600' : ''
                 }`}
               >
@@ -156,14 +197,28 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
           </div>
         </div>
 
-        {/* অ্যাকশন বাটনসমূহ (Export, Edit & Delete) */}
+        {/* ডানদিকের অ্যাকশনসমূহ */}
         <div className="flex items-center gap-1 shrink-0">
-          {/* প্রিন্ট ও এক্সপোর্ট ড্রপডাউন */}
+          {/* বিস্তারিত ও আলোচনা বাটন */}
+          <button
+            onClick={() => onViewDetails(task)}
+            title={t('details_and_discussion')}
+            className="p-1.5 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition relative cursor-pointer"
+          >
+            <MessageSquare className="w-4 h-4" />
+            {task.comments && task.comments.length > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-indigo-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
+                {task.comments.length}
+              </span>
+            )}
+          </button>
+
+          {/* প্রিন্ট ও এক্সপোর্ট মেনু */}
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setShowExportMenu(!showExportMenu)}
-              title="প্রিন্ট ও এক্সপোর্ট অপশন"
-              className="p-1.5 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition flex items-center gap-0.5"
+              title={t('print_view')}
+              className="p-1.5 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition flex items-center gap-0.5 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <ChevronDown className="w-3 h-3" />
@@ -171,76 +226,105 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
 
             {showExportMenu && (
               <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs">
-                {/* প্রিন্ট বাটন */}
                 <button
                   onClick={() => {
                     setShowExportMenu(false);
                     printTask(task);
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition"
+                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition cursor-pointer"
                 >
                   <Printer className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>প্রিন্ট করুন (Print View)</span>
+                  <span>{t('print_view')}</span>
                 </button>
 
-                {/* PDF ডাউনলোড */}
                 <button
                   onClick={() => {
                     setShowExportMenu(false);
                     exportTaskToPDF(task);
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition"
+                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition cursor-pointer"
                 >
                   <FileText className="w-4 h-4 text-red-500" />
-                  <span>PDF ফরম্যাট ডাউনলোড</span>
+                  <span>{t('download_pdf')}</span>
                 </button>
 
-                {/* DOCX ডকুমেন্ট ডাউনলোড */}
                 <button
                   onClick={() => {
                     setShowExportMenu(false);
                     exportTaskToDOCX(task);
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition"
+                  className="w-full text-left px-3.5 py-2 hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 transition cursor-pointer"
                 >
                   <FileType className="w-4 h-4 text-blue-600" />
-                  <span>Word DOCX ডাউনলোড</span>
+                  <span>{t('download_docx')}</span>
                 </button>
               </div>
             )}
           </div>
 
           {/* এডিট বাটন */}
-          <button
-            onClick={() => onEdit(task)}
-            title="সম্পাদনা করুন"
-            className="p-1.5 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <Edit2 className="w-4 h-4" />
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => onEdit(task)}
+              title={t('edit')}
+              className="p-1.5 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
+            >
+              <Edit2 className="w-4 h-4" />
+            </button>
+          )}
 
           {/* ডিলিট বাটন */}
-          <button
-            onClick={() => onDelete(task.id)}
-            title="মুছে ফেলুন"
-            className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {canDelete && (
+            <button
+              onClick={() => onDelete(taskId)}
+              title={t('delete')}
+              className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
+
+      {/* আপলোডার ট্রেস */}
+      <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span className="font-medium text-slate-400 dark:text-slate-500">{t('uploaded_by')}</span>
+        <span className="font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+          {task.uploaderName}
+        </span>
+        {isOwner && (
+          <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">({t('you')})</span>
+        )}
+      </div>
+
+      {/* অ্যাসাইনিদের তালিকা */}
+      {task.assignees && task.assignees.length > 0 && (
+        <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+          <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">{t('assigned_team')}</span>
+          {task.assignees.map((assignee, idx) => (
+            <span
+              key={idx}
+              className="text-[11px] font-semibold px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-md border border-indigo-100 dark:border-indigo-900"
+            >
+              {assignee.name}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* নিচের মেটাডাটা ও ব্যাজসমূহ */}
       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          {/* প্রায়োরিটি ব্যাজ */}
+          {/* প্রায়োরিটি */}
           <span
-            className={`inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-md border ${priorityInfo.className}`}
+            className={`inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-md border gap-1 ${priorityInfo.className}`}
           >
+            <PriorityIcon className="w-3 h-3" />
             {priorityInfo.label}
           </span>
 
-          {/* স্ট্যাটাস ব্যাজ */}
+          {/* স্ট্যাটাস */}
           <span
             className={`inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-md gap-1 ${statusInfo.className}`}
           >
@@ -249,8 +333,8 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
           </span>
         </div>
 
-        {/* ডিউ ডেট */}
-        {task.due_date && (
+        {/* শেষ করার তারিখ */}
+        {task.dueDate && (
           <div
             className={`inline-flex items-center text-xs font-medium gap-1.5 px-2 py-1 rounded-md ${
               isOverdue
@@ -259,8 +343,8 @@ export default function TaskCard({ task, onEdit, onDelete, onToggleStatus }: Tas
             }`}
           >
             {isOverdue ? <AlertCircle className="w-3.5 h-3.5 text-red-500" /> : <Calendar className="w-3.5 h-3.5" />}
-            <span>{task.due_date}</span>
-            {isOverdue && <span className="font-semibold">(সময় শেষ)</span>}
+            <span>{task.dueDate}</span>
+            {isOverdue && <span className="font-semibold">({t('overdue')})</span>}
           </div>
         )}
       </div>

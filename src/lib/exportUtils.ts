@@ -1,9 +1,10 @@
 /**
- * Task Export & Printing Utilities (PDF & Document Formats)
- * ---------------------------------------------------------
+ * Task Export & Printing Utilities (PDF & Document Formats - MongoDB Edition)
+ * ---------------------------------------------------------------------------
  * বাংলা ব্যাখ্যা:
  * এই মডিউলে প্রতিটি টাস্ককে PDF ফরম্যাট (.pdf), মাইক্রোসফট ওয়ার্ড ডকুমেন্ট (.docx)
  * এবং সরাসরি প্রিন্ট (Print View) করার সমস্ত ফাংশনালিটি অন্তর্ভুক্ত রয়েছে।
+ * এতে আপলোডারের নাম ও ট্রেস, মাল্টি-অ্যাসাইনি তালিকা এবং ট্যাগস অন্তর্ভুক্ত।
  */
 
 import jsPDF from 'jspdf';
@@ -18,16 +19,16 @@ import {
   TableCell,
   HeadingLevel,
   WidthType,
-  BorderStyle,
   AlignmentType,
 } from 'docx';
 import { Task } from '@/types';
 
-// স্ট্যাটাস ও প্রায়োরিটির বাংলা ও ইংরেজি লেবেল
 const getStatusLabel = (status: string) => {
   switch (status) {
     case 'completed':
       return 'Completed (সম্পন্ন)';
+    case 'in_review':
+      return 'In Review (পর্যালোচনাধীন)';
     case 'in_progress':
       return 'In Progress (চলমান)';
     case 'pending':
@@ -38,8 +39,10 @@ const getStatusLabel = (status: string) => {
 
 const getPriorityLabel = (priority: string) => {
   switch (priority) {
+    case 'urgent':
+      return 'Urgent (জরুরি)';
     case 'high':
-      return 'High (জরুরি)';
+      return 'High (উচ্চ)';
     case 'medium':
       return 'Medium (মাঝারি)';
     case 'low':
@@ -48,7 +51,6 @@ const getPriorityLabel = (priority: string) => {
   }
 };
 
-// নিরাপদ ফাইলের নাম তৈরি
 const sanitizeFilename = (text: string) => {
   return text
     .toLowerCase()
@@ -58,7 +60,6 @@ const sanitizeFilename = (text: string) => {
 
 /**
  * ১. একক টাস্ক PDF ফরম্যাটে ডাউনলোড করা (jsPDF)
- * @param task টাস্ক অবজেক্ট
  */
 export function exportTaskToPDF(task: Task) {
   const doc = new jsPDF({
@@ -68,7 +69,7 @@ export function exportTaskToPDF(task: Task) {
   });
 
   // হেডার ব্যাকগ্রাউন্ড
-  doc.setFillColor(79, 70, 100); // Indigo 600
+  doc.setFillColor(79, 70, 229); // Indigo 600
   doc.rect(0, 0, 210, 28, 'F');
 
   // হেডার টাইটেল
@@ -85,7 +86,14 @@ export function exportTaskToPDF(task: Task) {
   doc.setTextColor(51, 65, 85);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text(`Task #${task.id}: ${task.title}`, 14, 38);
+  const taskId = task._id || task.id || 'N/A';
+  doc.text(`Task #${taskId.toString().slice(-6)}: ${task.title}`, 14, 38);
+
+  // অ্যাসাইনিদের নাম তালিকা
+  const assigneesText =
+    task.assignees && task.assignees.length > 0
+      ? task.assignees.map((a) => `${a.name} (${a.email})`).join(', ')
+      : 'Unassigned';
 
   // মেটাডাটা টেবিল (jsPDF-AutoTable)
   autoTable(doc, {
@@ -97,16 +105,19 @@ export function exportTaskToPDF(task: Task) {
       fontStyle: 'bold',
     },
     body: [
-      ['Task ID', `#${task.id}`],
+      ['Task ID', `#${taskId}`],
+      ['Uploaded By', `${task.uploaderName} (${task.uploaderEmail})`],
       ['Status', getStatusLabel(task.status)],
       ['Priority', getPriorityLabel(task.priority)],
-      ['Due Date', task.due_date ? task.due_date : 'Not Assigned'],
-      ['Created At', new Date(task.created_at).toLocaleString()],
-      ['Last Updated', new Date(task.updated_at).toLocaleString()],
+      ['Due Date', task.dueDate ? task.dueDate : 'Not Assigned'],
+      ['Assignees', assigneesText],
+      ['Tags', task.tags && task.tags.length > 0 ? task.tags.join(', ') : 'None'],
+      ['Created At', new Date(task.createdAt).toLocaleString()],
+      ['Last Updated', new Date(task.updatedAt).toLocaleString()],
     ],
     styles: {
       cellPadding: 3.5,
-      fontSize: 10,
+      fontSize: 9.5,
       textColor: [30, 41, 59],
     },
     columnStyles: {
@@ -116,7 +127,7 @@ export function exportTaskToPDF(task: Task) {
   });
 
   // বিবরণ সেকশন (Description)
-  const finalY = (doc as any).lastAutoTable.finalY || 100;
+  const finalY = (doc as any).lastAutoTable.finalY || 110;
 
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
@@ -138,28 +149,32 @@ export function exportTaskToPDF(task: Task) {
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `Task Manager Application • Page ${i} of ${pageCount}`,
+      `Task Manager Collaboration Platform • Page ${i} of ${pageCount}`,
       105,
       288,
       { align: 'center' }
     );
   }
 
-  const filename = `task_${task.id}_${sanitizeFilename(task.title)}.pdf`;
+  const filename = `task_${taskId.toString().slice(-6)}_${sanitizeFilename(task.title)}.pdf`;
   doc.save(filename);
 }
 
 /**
  * ২. একক টাস্ক Word Document (.docx) ফরম্যাটে ডাউনলোড করা (docx library)
- * @param task টাস্ক অবজেক্ট
  */
 export async function exportTaskToDOCX(task: Task) {
+  const taskId = task._id || task.id || 'N/A';
+  const assigneesText =
+    task.assignees && task.assignees.length > 0
+      ? task.assignees.map((a) => `${a.name} (${a.email})`).join(', ')
+      : 'Unassigned';
+
   const doc = new Document({
     sections: [
       {
         properties: {},
         children: [
-          // ডকুমেন্ট হেডার
           new Paragraph({
             text: 'TASK REPORT',
             heading: HeadingLevel.HEADING_1,
@@ -179,19 +194,14 @@ export async function exportTaskToDOCX(task: Task) {
             spacing: { after: 300 },
           }),
 
-          // টাস্ক শিরোনাম
           new Paragraph({
-            text: `Task #${task.id}: ${task.title}`,
+            text: `Task: ${task.title}`,
             heading: HeadingLevel.HEADING_2,
             spacing: { after: 200 },
           }),
 
-          // মেটাডাটা টেবিল
           new Table({
-            width: {
-              size: 100,
-              type: WidthType.PERCENTAGE,
-            },
+            width: { size: 100, type: WidthType.PERCENTAGE },
             rows: [
               new TableRow({
                 children: [
@@ -201,7 +211,17 @@ export async function exportTaskToDOCX(task: Task) {
                   }),
                   new TableCell({
                     width: { size: 70, type: WidthType.PERCENTAGE },
-                    children: [new Paragraph({ text: `#${task.id}` })],
+                    children: [new Paragraph({ text: `#${taskId}` })],
+                  }),
+                ],
+              }),
+              new TableRow({
+                children: [
+                  new TableCell({
+                    children: [new Paragraph({ children: [new TextRun({ text: 'Uploaded By', bold: true })] })],
+                  }),
+                  new TableCell({
+                    children: [new Paragraph({ text: `${task.uploaderName} (${task.uploaderEmail})` })],
                   }),
                 ],
               }),
@@ -228,10 +248,20 @@ export async function exportTaskToDOCX(task: Task) {
               new TableRow({
                 children: [
                   new TableCell({
+                    children: [new Paragraph({ children: [new TextRun({ text: 'Assignees', bold: true })] })],
+                  }),
+                  new TableCell({
+                    children: [new Paragraph({ text: assigneesText })],
+                  }),
+                ],
+              }),
+              new TableRow({
+                children: [
+                  new TableCell({
                     children: [new Paragraph({ children: [new TextRun({ text: 'Due Date', bold: true })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ text: task.due_date || 'Not Assigned' })],
+                    children: [new Paragraph({ text: task.dueDate || 'Not Assigned' })],
                   }),
                 ],
               }),
@@ -241,24 +271,13 @@ export async function exportTaskToDOCX(task: Task) {
                     children: [new Paragraph({ children: [new TextRun({ text: 'Created At', bold: true })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ text: new Date(task.created_at).toLocaleString() })],
-                  }),
-                ],
-              }),
-              new TableRow({
-                children: [
-                  new TableCell({
-                    children: [new Paragraph({ children: [new TextRun({ text: 'Last Updated', bold: true })] })],
-                  }),
-                  new TableCell({
-                    children: [new Paragraph({ text: new Date(task.updated_at).toLocaleString() })],
+                    children: [new Paragraph({ text: new Date(task.createdAt).toLocaleString() })],
                   }),
                 ],
               }),
             ],
           }),
 
-          // বিবরণ সেকশন
           new Paragraph({
             text: 'Description / বিবরণ:',
             heading: HeadingLevel.HEADING_3,
@@ -273,12 +292,11 @@ export async function exportTaskToDOCX(task: Task) {
     ],
   });
 
-  // ব্লব তৈরি ও ডাউনলোড
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `task_${task.id}_${sanitizeFilename(task.title)}.docx`;
+  a.download = `task_${taskId.toString().slice(-6)}_${sanitizeFilename(task.title)}.docx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -286,19 +304,24 @@ export async function exportTaskToDOCX(task: Task) {
 }
 
 /**
- * ৩. একক টাস্ক সরাসরি প্রিন্ট করা (Print Window / Native Print Dialog)
- * @param task টাস্ক অবজেক্ট
+ * ৩. একক টাস্ক সরাসরি প্রিন্ট করা (Print Window)
  */
 export function printTask(task: Task) {
   const printWindow = window.open('', '_blank', 'width=800,height=600');
   if (!printWindow) return;
+
+  const taskId = task._id || task.id || 'N/A';
+  const assigneesText =
+    task.assignees && task.assignees.length > 0
+      ? task.assignees.map((a) => `${a.name} (${a.email})`).join(', ')
+      : 'Unassigned';
 
   const htmlContent = `
     <!DOCTYPE html>
     <html lang="bn">
     <head>
       <meta charset="UTF-8">
-      <title>Print Task #${task.id} - ${task.title}</title>
+      <title>Print Task #${taskId.toString().slice(-6)} - ${task.title}</title>
       <style>
         body {
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -364,7 +387,6 @@ export function printTask(task: Task) {
         }
         @media print {
           body { margin: 20px; }
-          button { display: none; }
         }
       </style>
     </head>
@@ -374,12 +396,16 @@ export function printTask(task: Task) {
         <div class="date">Printed: ${new Date().toLocaleString()}</div>
       </div>
 
-      <div class="task-title">Task #${task.id}: ${task.title}</div>
+      <div class="task-title">Task #${taskId.toString().slice(-6)}: ${task.title}</div>
 
       <table>
         <tr>
           <th>Task ID</th>
-          <td>#${task.id}</td>
+          <td>#${taskId}</td>
+        </tr>
+        <tr>
+          <th>Uploaded By</th>
+          <td>${task.uploaderName} (${task.uploaderEmail})</td>
         </tr>
         <tr>
           <th>Status</th>
@@ -390,16 +416,16 @@ export function printTask(task: Task) {
           <td>${getPriorityLabel(task.priority)}</td>
         </tr>
         <tr>
+          <th>Assignees</th>
+          <td>${assigneesText}</td>
+        </tr>
+        <tr>
           <th>Due Date</th>
-          <td>${task.due_date || 'Not Assigned'}</td>
+          <td>${task.dueDate || 'Not Assigned'}</td>
         </tr>
         <tr>
           <th>Created At</th>
-          <td>${new Date(task.created_at).toLocaleString()}</td>
-        </tr>
-        <tr>
-          <th>Last Updated</th>
-          <td>${new Date(task.updated_at).toLocaleString()}</td>
+          <td>${new Date(task.createdAt).toLocaleString()}</td>
         </tr>
       </table>
 
@@ -409,7 +435,7 @@ export function printTask(task: Task) {
       </div>
 
       <div class="footer">
-        Task Manager Application • Developed with Next.js & Raw PostgreSQL
+        Task Manager Collaboration Platform • Powered by MongoDB Atlas
       </div>
 
       <script>
@@ -427,8 +453,7 @@ export function printTask(task: Task) {
 }
 
 /**
- * ৪. একাধিক/সকল টাস্কের সারাংশ PDF ডাউনলোড করা (Bulk PDF)
- * @param tasks টাস্ক লিস্ট
+ * ৪. একাধিক/সকল টাস্কের সারাংশ PDF ডাউনলোড
  */
 export function exportAllTasksToPDF(tasks: Task[]) {
   const doc = new jsPDF({
@@ -437,32 +462,31 @@ export function exportAllTasksToPDF(tasks: Task[]) {
     format: 'a4',
   });
 
-  // হেডার
   doc.setFillColor(79, 70, 229);
   doc.rect(0, 0, 297, 24, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('ALL TASKS SUMMARY REPORT', 14, 16);
+  doc.text('COMMUNITY TASKS SUMMARY REPORT', 14, 16);
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Total Tasks: ${tasks.length} | Date: ${new Date().toLocaleDateString()}`, 200, 16);
+  doc.text(`Total: ${tasks.length} | Date: ${new Date().toLocaleDateString()}`, 210, 16);
 
-  // টেবিল ডাটা
   const tableData = tasks.map((t) => [
-    `#${t.id}`,
+    `#${(t._id || t.id || '').toString().slice(-6)}`,
     t.title,
-    getStatusLabel(t.status),
-    getPriorityLabel(t.priority),
-    t.due_date || '-',
-    new Date(t.created_at).toLocaleDateString(),
+    t.uploaderName,
+    t.assignees && t.assignees.length > 0 ? t.assignees.map((a) => a.name).join(', ') : 'None',
+    getStatusLabel(t.status).split(' ')[0],
+    getPriorityLabel(t.priority).split(' ')[0],
+    t.dueDate || '-',
   ]);
 
   autoTable(doc, {
     startY: 32,
-    head: [['ID', 'Title', 'Status', 'Priority', 'Due Date', 'Created']],
+    head: [['ID', 'Title', 'Uploader', 'Assignees', 'Status', 'Priority', 'Due Date']],
     body: tableData,
     theme: 'striped',
     headStyles: {
