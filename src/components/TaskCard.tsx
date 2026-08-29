@@ -151,12 +151,12 @@ export default function TaskCard({
 
   return (
     <div
-      className={`group bg-white dark:bg-slate-900 rounded-2xl border transition-all duration-200 p-5 shadow-xs hover:shadow-md ${
+      className={`group bg-white dark:bg-slate-900 rounded-2xl border transition-all duration-300 p-5 sm:p-6 shadow-md shadow-slate-200/70 hover:shadow-xl hover:shadow-indigo-100/60 dark:shadow-slate-950/50 dark:hover:shadow-indigo-950/40 hover:-translate-y-0.5 ${
         isCompleted
           ? 'border-slate-200 dark:border-slate-800 opacity-80'
           : isOverdue
-          ? 'border-red-300 dark:border-red-900/60'
-          : 'border-slate-200 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900'
+          ? 'border-red-300 dark:border-red-900/60 shadow-rose-100/50'
+          : 'border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800'
       }`}
     >
       {/* কার্ড হেডার */}
