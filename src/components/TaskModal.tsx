@@ -27,8 +27,10 @@ import {
   Camera,
   Images,
   RefreshCw,
+  TrainFront,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { DHAKA_METRO_STATIONS } from '@/lib/stations';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -43,12 +45,13 @@ export default function TaskModal({
   onSubmit,
   taskToEdit,
 }: TaskModalProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<TaskStatus>('pending');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState('');
+  const [station, setStation] = useState('Uttara North');
   const [imageUrl, setImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -97,6 +100,7 @@ export default function TaskModal({
       setStatus(taskToEdit.status);
       setPriority(taskToEdit.priority);
       setDueDate(taskToEdit.dueDate || '');
+      setStation(taskToEdit.station || 'Uttara North');
       setImageUrl(taskToEdit.imageUrl || '');
       setTagsInput(taskToEdit.tags ? taskToEdit.tags.join(', ') : '');
       const existingAssigneeIds = taskToEdit.assignees
@@ -109,6 +113,7 @@ export default function TaskModal({
       setStatus('pending');
       setPriority('medium');
       setDueDate('');
+      setStation('Uttara North');
       setImageUrl('');
       setTagsInput('');
       setSelectedAssigneeIds([]);
@@ -301,6 +306,11 @@ export default function TaskModal({
       return;
     }
 
+    if (!station.trim()) {
+      setError(t('station_required_error'));
+      return;
+    }
+
     setLoading(true);
     setError('');
 
@@ -318,13 +328,14 @@ export default function TaskModal({
           status,
           priority,
           dueDate: dueDate || undefined,
+          station: station.trim(),
           imageUrl: imageUrl.trim() || undefined,
           tags,
           assigneeIds: selectedAssigneeIds,
         },
         taskId
       );
-      onClose();
+      handleModalClose();
     } catch (err: any) {
       setError(err.message || 'Error saving task');
     } finally {
@@ -419,6 +430,26 @@ export default function TaskModal({
                 <option value="urgent">{t('priority_urgent')}</option>
               </select>
             </div>
+          </div>
+
+          {/* মেট্রোরেল স্টেশন নির্বাচন (বাধ্যতামূলক) */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+              <TrainFront className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>{t('station_label')}</span>
+            </label>
+            <select
+              required
+              value={station}
+              onChange={(e) => setStation(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+            >
+              {DHAKA_METRO_STATIONS.map((s) => (
+                <option key={s.id} value={s.nameEn}>
+                  {language === 'bn' ? `${s.nameBn} (${s.nameEn})` : `${s.nameEn} (${s.nameBn})`}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* ডিউ ডেট ও ট্যাগস */}

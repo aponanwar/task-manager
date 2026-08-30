@@ -37,6 +37,7 @@ export async function GET(request: Request) {
     const filter = searchParams.get('filter') || 'all';
     const status = searchParams.get('status');
     const priority = searchParams.get('priority');
+    const station = searchParams.get('station');
     const search = searchParams.get('search');
     const sortBy = searchParams.get('sortBy') || 'newest';
 
@@ -57,6 +58,10 @@ export async function GET(request: Request) {
       query.priority = priority;
     }
 
+    if (station && station !== 'all') {
+      query.station = station;
+    }
+
     if (search && search.trim() !== '') {
       const searchRegex = new RegExp(search.trim(), 'i');
       query.$or = [
@@ -64,6 +69,7 @@ export async function GET(request: Request) {
         { description: searchRegex },
         { uploaderName: searchRegex },
         { tags: searchRegex },
+        { station: searchRegex },
       ];
     }
 
@@ -152,10 +158,14 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { title, description, status = 'pending', priority = 'medium', dueDate, imageUrl, tags = [], assigneeIds = [] } = body;
+    const { title, description, status = 'pending', priority = 'medium', dueDate, imageUrl, station, tags = [], assigneeIds = [] } = body;
 
     if (!title || typeof title !== 'string' || title.trim().length === 0) {
       return NextResponse.json({ error: 'টাস্কের শিরোনাম বাধ্যতামূলক।' }, { status: 400 });
+    }
+
+    if (!station || typeof station !== 'string' || station.trim().length === 0) {
+      return NextResponse.json({ error: 'মেট্রোরেল স্টেশন নির্বাচন করা বাধ্যতামূলক।' }, { status: 400 });
     }
 
     await connectToDatabase();
@@ -179,6 +189,7 @@ export async function POST(request: Request) {
       priority,
       dueDate: dueDate || null,
       imageUrl: imageUrl ? imageUrl.trim() : null,
+      station: station.trim(),
       tags: Array.isArray(tags) ? tags.map((t: string) => t.trim()).filter(Boolean) : [],
       userId: new mongoose.Types.ObjectId(authUser.id),
       uploaderName: authUser.name || 'Anonymous User',

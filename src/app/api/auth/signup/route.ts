@@ -107,13 +107,9 @@ export async function POST(request: Request) {
     // ৫. পাসওয়ার্ড হ্যাশ করা
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // ৬. রোল নির্ধারণ (প্রথম নিবন্ধিত ইউজার স্বয়ংক্রিয়ভাবে admin)
+    // ৬. রোল নির্ধারণ (সাধারণ সাইনআপে রোল নির্বাচন নিষিদ্ধ - প্রথম ইউজার স্বয়ংক্রিয়ভাবে admin, বাকি সবাই member)
     const totalUsers = await User.countDocuments();
-    const assignedRole = role && ['admin', 'member', 'viewer'].includes(role)
-      ? role
-      : totalUsers === 0
-      ? 'admin'
-      : 'member';
+    const assignedRole = totalUsers === 0 ? 'admin' : 'member';
 
     // ৭. ইউজার ডাটাবেজে তৈরি ও সংরক্ষণ
     const newUser = await User.create({

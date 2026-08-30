@@ -24,7 +24,6 @@ export default function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('member');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -50,7 +49,6 @@ export default function SignupPage() {
         name,
         email,
         password,
-        role,
       });
 
       const result = await signIn('credentials', {
@@ -162,22 +160,6 @@ export default function SignupPage() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>{t('role_label')}</span>
-              </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="member">{t('role_member')}</option>
-                <option value="viewer">{t('role_viewer')}</option>
-                <option value="admin">{t('role_admin')}</option>
-              </select>
             </div>
 
             <button

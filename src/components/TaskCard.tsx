@@ -28,9 +28,11 @@ import {
   MessageSquare,
   Flame,
   FileSearch,
+  TrainFront,
 } from 'lucide-react';
 import { exportTaskToPDF, exportTaskToDOCX, printTask } from '@/lib/exportUtils';
 import { useLanguage } from './LanguageProvider';
+import { getStationName } from '@/lib/stations';
 
 interface TaskCardProps {
   task: Task;
@@ -51,7 +53,7 @@ export default function TaskCard({
   onToggleStatus,
   onViewDetails,
 }: TaskCardProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [showExportMenu, setShowExportMenu] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -334,6 +336,17 @@ export default function TaskCard({
       {/* নিচের মেটাডাটা ও ব্যাজসমূহ */}
       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {/* মেট্রোরেল স্টেশন ব্যাজ */}
+          {task.station && (
+            <span
+              className="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-md border gap-1 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80 shadow-xs"
+              title={t('station_badge')}
+            >
+              <TrainFront className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span>{getStationName(task.station, language)}</span>
+            </span>
+          )}
+
           {/* প্রায়োরিটি */}
           <span
             className={`inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-md border gap-1 ${priorityInfo.className}`}

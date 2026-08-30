@@ -40,6 +40,7 @@ export interface ITask extends Document {
   priority: TaskPriority;
   dueDate?: string | null;
   imageUrl?: string | null;
+  station: string;
   tags: string[];
   userId: mongoose.Types.ObjectId;
   uploaderName: string;
@@ -100,6 +101,12 @@ const TaskSchema = new Schema<ITask>(
       type: String,
       default: null,
     },
+    station: {
+      type: String,
+      required: [true, 'মেট্রোরেল স্টেশন নির্বাচন করা আবশ্যক'],
+      default: 'Uttara North',
+      trim: true,
+    },
     tags: [
       {
         type: String,
@@ -137,6 +144,7 @@ const TaskSchema = new Schema<ITask>(
 // ইনডেক্সিং (দ্রুত ফিল্টারিং এবং সার্চের জন্য)
 TaskSchema.index({ status: 1 });
 TaskSchema.index({ priority: 1 });
+TaskSchema.index({ station: 1 });
 TaskSchema.index({ userId: 1 });
 TaskSchema.index({ 'assignees.userId': 1 });
 TaskSchema.index({ title: 'text', description: 'text' });

@@ -109,6 +109,7 @@ export function exportTaskToPDF(task: Task) {
       ['Uploaded By', `${task.uploaderName} (${task.uploaderEmail})`],
       ['Status', getStatusLabel(task.status)],
       ['Priority', getPriorityLabel(task.priority)],
+      ['Metro Station', task.station || 'Not Specified'],
       ['Due Date', task.dueDate ? task.dueDate : 'Not Assigned'],
       ['Assignees', assigneesText],
       ['Attached Image', task.imageUrl ? task.imageUrl : 'None'],
@@ -243,6 +244,16 @@ export async function exportTaskToDOCX(task: Task) {
                   }),
                   new TableCell({
                     children: [new Paragraph({ text: getPriorityLabel(task.priority) })],
+                  }),
+                ],
+              }),
+              new TableRow({
+                children: [
+                  new TableCell({
+                    children: [new Paragraph({ children: [new TextRun({ text: 'Metro Station', bold: true })] })],
+                  }),
+                  new TableCell({
+                    children: [new Paragraph({ text: task.station || 'Not Specified' })],
                   }),
                 ],
               }),
@@ -415,6 +426,10 @@ export function printTask(task: Task) {
         <tr>
           <th>Priority</th>
           <td>${getPriorityLabel(task.priority)}</td>
+        </tr>
+        <tr>
+          <th>Metro Station</th>
+          <td>${task.station || 'Not Specified'}</td>
         </tr>
         <tr>
           <th>Assignees</th>

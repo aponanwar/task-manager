@@ -53,6 +53,7 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [stationFilter, setStationFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [activeTab, setActiveTab] = useState<'all' | 'my' | 'assigned'>('all');
 
@@ -91,6 +92,7 @@ export default function DashboardPage() {
       };
       if (statusFilter !== 'all') params.status = statusFilter;
       if (priorityFilter !== 'all') params.priority = priorityFilter;
+      if (stationFilter !== 'all') params.station = stationFilter;
       if (search.trim()) params.search = search.trim();
 
       const response = await api.get('/api/tasks', { params });
@@ -104,7 +106,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [authStatus, activeTab, statusFilter, priorityFilter, sortBy, search]);
+  }, [authStatus, activeTab, statusFilter, priorityFilter, stationFilter, sortBy, search]);
 
   // ফিল্টার বা সার্চ পরিবর্তনে ফেচ
   useEffect(() => {
@@ -314,6 +316,8 @@ export default function DashboardPage() {
           onStatusChange={setStatusFilter}
           priority={priorityFilter}
           onPriorityChange={setPriorityFilter}
+          station={stationFilter}
+          onStationChange={setStationFilter}
           sortBy={sortBy}
           onSortChange={setSortBy}
           activeTab={activeTab}
@@ -338,7 +342,7 @@ export default function DashboardPage() {
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">{t('no_tasks_title')}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mb-6">
-              {search || statusFilter !== 'all' || priorityFilter !== 'all' || activeTab !== 'all'
+              {search || statusFilter !== 'all' || priorityFilter !== 'all' || stationFilter !== 'all' || activeTab !== 'all'
                 ? t('no_tasks_filtered')
                 : t('no_tasks_empty')}
             </p>

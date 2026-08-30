@@ -9,8 +9,9 @@
  */
 
 import React from 'react';
-import { Search, Plus, X, Globe, User, Users, ArrowUpDown } from 'lucide-react';
+import { Search, Plus, X, Globe, User, Users, ArrowUpDown, TrainFront } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { DHAKA_METRO_STATIONS } from '@/lib/stations';
 
 interface TaskFilterProps {
   search: string;
@@ -19,6 +20,8 @@ interface TaskFilterProps {
   onStatusChange: (val: string) => void;
   priority: string;
   onPriorityChange: (val: string) => void;
+  station: string;
+  onStationChange: (val: string) => void;
   sortBy: string;
   onSortChange: (val: string) => void;
   activeTab: 'all' | 'my' | 'assigned';
@@ -34,6 +37,8 @@ export default function TaskFilter({
   onStatusChange,
   priority,
   onPriorityChange,
+  station,
+  onStationChange,
   sortBy,
   onSortChange,
   activeTab,
@@ -41,7 +46,7 @@ export default function TaskFilter({
   onOpenCreateModal,
   canCreateTask,
 }: TaskFilterProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const sortOptions = [
     { label: `${t('sort_by')}: ${t('sort_newest')}`, value: 'newest' },
@@ -172,6 +177,23 @@ export default function TaskFilter({
               {priorityOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* মেট্রোরেল স্টেশন ফিল্টার */}
+          <div className="relative flex-1 sm:flex-none">
+            <select
+              value={station}
+              onChange={(e) => onStationChange(e.target.value)}
+              aria-label={t('filter_all_stations')}
+              className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500 font-medium cursor-pointer"
+            >
+              <option value="all">{t('filter_all_stations')}</option>
+              {DHAKA_METRO_STATIONS.map((s) => (
+                <option key={s.id} value={s.nameEn}>
+                  {language === 'bn' ? s.nameBn : s.nameEn}
                 </option>
               ))}
             </select>

@@ -22,8 +22,10 @@ import {
   AlertCircle,
   Clock,
   ExternalLink,
+  TrainFront,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { getStationName } from '@/lib/stations';
 
 interface TaskDetailsModalProps {
   task: Task | null;
@@ -39,7 +41,7 @@ export default function TaskDetailsModal({
   onClose,
   onCommentAdded,
 }: TaskDetailsModalProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -124,14 +126,20 @@ export default function TaskDetailsModal({
               </div>
             </div>
 
-            {/* তারিখ ও স্ট্যাটাস */}
-            <div className="text-right">
+            {/* তারিখ ও স্টেশন */}
+            <div className="text-right flex flex-col items-end gap-1.5">
+              {task.station && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+                  <TrainFront className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{getStationName(task.station, language)}</span>
+                </div>
+              )}
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 justify-end">
                 <Clock className="w-3.5 h-3.5" />
                 <span>{new Date(task.createdAt).toLocaleDateString()}</span>
               </div>
               {task.dueDate && (
-                <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1 justify-end mt-1">
+                <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1 justify-end">
                   <Calendar className="w-3.5 h-3.5" />
                   <span>{t('due')}: {task.dueDate}</span>
                 </div>

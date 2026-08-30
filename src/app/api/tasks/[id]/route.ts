@@ -87,7 +87,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     }
 
     const body = await request.json();
-    const { title, description, status, priority, dueDate, imageUrl, tags, assigneeIds } = body;
+    const { title, description, status, priority, dueDate, imageUrl, station, tags, assigneeIds } = body;
 
     if (title !== undefined) {
       if (!title || typeof title !== 'string' || title.trim().length === 0) {
@@ -101,6 +101,12 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (priority !== undefined) task.priority = priority;
     if (dueDate !== undefined) task.dueDate = dueDate || null;
     if (imageUrl !== undefined) task.imageUrl = imageUrl ? imageUrl.trim() : null;
+    if (station !== undefined) {
+      if (!station || typeof station !== 'string' || station.trim().length === 0) {
+        return NextResponse.json({ error: 'মেট্রোরেল স্টেশন নির্বাচন করা বাধ্যতামূলক।' }, { status: 400 });
+      }
+      task.station = station.trim();
+    }
     if (tags !== undefined && Array.isArray(tags)) task.tags = tags;
 
     if (assigneeIds !== undefined && (isAdmin || isOwner)) {
