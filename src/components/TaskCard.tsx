@@ -286,8 +286,26 @@ export default function TaskCard({
         </div>
       </div>
 
+      {/* টাস্ক ছবি (Task Card Image) */}
+      {task.imageUrl && (
+        <div
+          onClick={() => onViewDetails(task)}
+          className="mt-3.5 relative rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer group/img"
+        >
+          <img
+            src={task.imageUrl}
+            alt={task.title}
+            className="w-full h-44 object-cover group-hover/img:scale-102 transition-transform duration-300"
+            loading="lazy"
+            onError={(e) => {
+              (e.target as HTMLElement).style.display = 'none';
+            }}
+          />
+        </div>
+      )}
+
       {/* আপলোডার ট্রেস */}
-      <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <div className="mt-3.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <span className="font-medium text-slate-400 dark:text-slate-500">{t('uploaded_by')}</span>
         <span className="font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
           {task.uploaderName}

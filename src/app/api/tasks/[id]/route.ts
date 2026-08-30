@@ -87,7 +87,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     }
 
     const body = await request.json();
-    const { title, description, status, priority, dueDate, tags, assigneeIds } = body;
+    const { title, description, status, priority, dueDate, imageUrl, tags, assigneeIds } = body;
 
     if (title !== undefined) {
       if (!title || typeof title !== 'string' || title.trim().length === 0) {
@@ -100,6 +100,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (status !== undefined) task.status = status;
     if (priority !== undefined) task.priority = priority;
     if (dueDate !== undefined) task.dueDate = dueDate || null;
+    if (imageUrl !== undefined) task.imageUrl = imageUrl ? imageUrl.trim() : null;
     if (tags !== undefined && Array.isArray(tags)) task.tags = tags;
 
     if (assigneeIds !== undefined && (isAdmin || isOwner)) {

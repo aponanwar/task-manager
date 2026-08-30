@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { Search, Plus, X, Globe, User, Users } from 'lucide-react';
+import { Search, Plus, X, Globe, User, Users, ArrowUpDown } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 
 interface TaskFilterProps {
@@ -19,6 +19,8 @@ interface TaskFilterProps {
   onStatusChange: (val: string) => void;
   priority: string;
   onPriorityChange: (val: string) => void;
+  sortBy: string;
+  onSortChange: (val: string) => void;
   activeTab: 'all' | 'my' | 'assigned';
   onTabChange: (tab: 'all' | 'my' | 'assigned') => void;
   onOpenCreateModal: () => void;
@@ -32,12 +34,25 @@ export default function TaskFilter({
   onStatusChange,
   priority,
   onPriorityChange,
+  sortBy,
+  onSortChange,
   activeTab,
   onTabChange,
   onOpenCreateModal,
   canCreateTask,
 }: TaskFilterProps) {
   const { t } = useLanguage();
+
+  const sortOptions = [
+    { label: `${t('sort_by')}: ${t('sort_newest')}`, value: 'newest' },
+    { label: `${t('sort_by')}: ${t('sort_oldest')}`, value: 'oldest' },
+    { label: `${t('sort_by')}: ${t('sort_due_asc')}`, value: 'due_asc' },
+    { label: `${t('sort_by')}: ${t('sort_due_desc')}`, value: 'due_desc' },
+    { label: `${t('sort_by')}: ${t('sort_priority_desc')}`, value: 'priority_desc' },
+    { label: `${t('sort_by')}: ${t('sort_priority_asc')}`, value: 'priority_asc' },
+    { label: `${t('sort_by')}: ${t('sort_title_asc')}`, value: 'title_asc' },
+    { label: `${t('sort_by')}: ${t('sort_title_desc')}`, value: 'title_desc' },
+  ];
 
   const statusOptions = [
     { label: t('status_all'), value: 'all' },
@@ -155,6 +170,22 @@ export default function TaskFilter({
               className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               {priorityOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* সর্টিং ড্রপডাউন */}
+          <div className="relative flex-1 sm:flex-none">
+            <select
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value)}
+              aria-label={t('sort_by')}
+              className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-medium cursor-pointer"
+            >
+              {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

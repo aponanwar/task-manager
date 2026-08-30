@@ -111,6 +111,7 @@ export function exportTaskToPDF(task: Task) {
       ['Priority', getPriorityLabel(task.priority)],
       ['Due Date', task.dueDate ? task.dueDate : 'Not Assigned'],
       ['Assignees', assigneesText],
+      ['Attached Image', task.imageUrl ? task.imageUrl : 'None'],
       ['Tags', task.tags && task.tags.length > 0 ? task.tags.join(', ') : 'None'],
       ['Created At', new Date(task.createdAt).toLocaleString()],
       ['Last Updated', new Date(task.updatedAt).toLocaleString()],
@@ -423,6 +424,11 @@ export function printTask(task: Task) {
           <th>Due Date</th>
           <td>${task.dueDate || 'Not Assigned'}</td>
         </tr>
+        ${task.imageUrl ? `
+        <tr>
+          <th>Attached Image</th>
+          <td><img src="${task.imageUrl}" alt="Task image" style="max-height: 180px; max-width: 100%; border-radius: 8px; margin-top: 6px; border: 1px solid #e2e8f0;" /></td>
+        </tr>` : ''}
         <tr>
           <th>Created At</th>
           <td>${new Date(task.createdAt).toLocaleString()}</td>

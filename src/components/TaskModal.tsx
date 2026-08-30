@@ -9,10 +9,22 @@
  * অ্যাসাইন করার সুবিধা অন্তর্ভুক্ত রয়েছে।
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Task, TaskInput, TaskPriority, TaskStatus } from '@/types';
 import api from '@/lib/api';
-import { X, Calendar, AlertCircle, Tag, Users, Check } from 'lucide-react';
+import {
+  X,
+  Calendar,
+  AlertCircle,
+  Tag,
+  Users,
+  Check,
+  UploadCloud,
+  Image as ImageIcon,
+  Trash2,
+  Loader2,
+  Link as LinkIcon,
+} from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 
 interface TaskModalProps {
@@ -34,6 +46,11 @@ export default function TaskModal({
   const [status, setStatus] = useState<TaskStatus>('pending');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [tagsInput, setTagsInput] = useState('');
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
   
@@ -67,6 +84,7 @@ export default function TaskModal({
       setStatus(taskToEdit.status);
       setPriority(taskToEdit.priority);
       setDueDate(taskToEdit.dueDate || '');
+      setImageUrl(taskToEdit.imageUrl || '');
       setTagsInput(taskToEdit.tags ? taskToEdit.tags.join(', ') : '');
       const existingAssigneeIds = taskToEdit.assignees
         ? taskToEdit.assignees.map((a) => (a.userId ? a.userId.toString() : '')).filter(Boolean)
@@ -78,11 +96,58 @@ export default function TaskModal({
       setStatus('pending');
       setPriority('medium');
       setDueDate('');
+      setImageUrl('');
       setTagsInput('');
       setSelectedAssigneeIds([]);
     }
     setError('');
+    setUploadError('');
+    setShowUrlInput(false);
   }, [taskToEdit, isOpen]);
+
+  // ক্লাউডিনারিতে ফাইল আপলোড হ্যান্ডলার
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file (PNG, JPG, WEBP, GIF)');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError('Image size must be less than 5MB');
+      return;
+    }
+
+    try {
+      setUploading(true);
+      setUploadError('');
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await api.post('/api/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      if (res.data.url) {
+        setImageUrl(res.data.url);
+      }
+    } catch (err: any) {
+      console.error('Upload failed', err);
+      setUploadError(
+        err.response?.data?.error || err.message || t('image_upload_failed')
+      );
+    } finally {
+      setUploading(false);
+      // রিসেট ফাইল ইনপুট যাতে একই ফাইল পুনরায় সিলেক্ট করা যায়
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -118,6 +183,7 @@ export default function TaskModal({
           status,
           priority,
           dueDate: dueDate || undefined,
+          imageUrl: imageUrl.trim() || undefined,
           tags,
           assigneeIds: selectedAssigneeIds,
         },
@@ -248,6 +314,93 @@ export default function TaskModal({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
               />
             </div>
+          </div>
+
+          {/* টাস্ক ছবি (Cloudinary Image Upload) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <ImageIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>{t('task_image_label')}</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowUrlInput(!showUrlInput)}
+                className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <LinkIcon className="w-3 h-3" />
+                <span>{showUrlInput ? t('upload_image') : t('or_enter_image_url')}</span>
+              </button>
+            </div>
+
+            {uploadError && (
+              <div className="p-2.5 mb-2 text-xs text-red-700 bg-red-50 dark:bg-red-950/50 rounded-xl border border-red-200 dark:border-red-900 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            {/* ইমেজ প্রিভিউ অথবা আপলোড ফিল্ড */}
+            {imageUrl ? (
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 group bg-slate-50 dark:bg-slate-800">
+                <img
+                  src={imageUrl}
+                  alt="Task preview"
+                  className="w-full h-44 object-cover"
+                />
+                <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>{t('remove_image')}</span>
+                  </button>
+                </div>
+              </div>
+            ) : uploading ? (
+              <div className="w-full h-32 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/20 flex flex-col items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400">
+                <Loader2 className="w-6 h-6 animate-spin" />
+                <span className="text-xs font-semibold">{t('uploading_image')}</span>
+              </div>
+            ) : showUrlInput ? (
+              <div>
+                <input
+                  type="url"
+                  placeholder={t('image_url_placeholder')}
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            ) : (
+              <div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  accept="image/*"
+                  className="hidden"
+                />
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50 dark:bg-slate-800/40 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition cursor-pointer flex flex-col items-center justify-center gap-1.5 text-center"
+                >
+                  <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 rounded-xl">
+                    <UploadCloud className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {t('upload_image')}
+                    </span>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      PNG, JPG, WEBP, GIF (Max 5MB)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* মাল্টি-অ্যাসাইনি সিলেক্টর */}

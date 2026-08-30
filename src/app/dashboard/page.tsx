@@ -53,6 +53,7 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
   const [activeTab, setActiveTab] = useState<'all' | 'my' | 'assigned'>('all');
 
   // মোডাল স্টেট
@@ -86,6 +87,7 @@ export default function DashboardPage() {
       setLoading(true);
       const params: Record<string, string> = {
         filter: activeTab,
+        sortBy,
       };
       if (statusFilter !== 'all') params.status = statusFilter;
       if (priorityFilter !== 'all') params.priority = priorityFilter;
@@ -102,7 +104,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [authStatus, activeTab, statusFilter, priorityFilter, search]);
+  }, [authStatus, activeTab, statusFilter, priorityFilter, sortBy, search]);
 
   // ফিল্টার বা সার্চ পরিবর্তনে ফেচ
   useEffect(() => {
@@ -312,6 +314,8 @@ export default function DashboardPage() {
           onStatusChange={setStatusFilter}
           priority={priorityFilter}
           onPriorityChange={setPriorityFilter}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onOpenCreateModal={() => {

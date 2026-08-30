@@ -21,6 +21,7 @@ import {
   Tag,
   AlertCircle,
   Clock,
+  ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 
@@ -137,6 +138,31 @@ export default function TaskDetailsModal({
               )}
             </div>
           </div>
+
+          {/* সংযুক্ত ছবি (Attached Image) */}
+          {task.imageUrl && (
+            <div>
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 group">
+                <img
+                  src={task.imageUrl}
+                  alt={task.title}
+                  className="w-full max-h-80 object-cover rounded-2xl"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+                <a
+                  href={task.imageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute bottom-3 right-3 px-3 py-1.5 bg-slate-900/80 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold backdrop-blur-xs flex items-center gap-1.5 opacity-90 hover:opacity-100 transition shadow-lg"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{t('click_to_view_image')}</span>
+                </a>
+              </div>
+            </div>
+          )}
 
           {/* বিস্তারিত বিবরণ */}
           <div>

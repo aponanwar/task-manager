@@ -43,6 +43,7 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  imageUrl?: string | null;
   tags: string[];
   userId: string;
   uploaderName: string;
@@ -60,6 +61,7 @@ export interface TaskInput {
   status?: TaskStatus;
   priority?: TaskPriority;
   dueDate?: string | null;
+  imageUrl?: string | null;
   tags?: string[];
   assigneeIds?: string[];
 }

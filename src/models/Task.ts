@@ -39,6 +39,7 @@ export interface ITask extends Document {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate?: string | null;
+  imageUrl?: string | null;
   tags: string[];
   userId: mongoose.Types.ObjectId;
   uploaderName: string;
@@ -92,6 +93,10 @@ const TaskSchema = new Schema<ITask>(
       default: 'medium',
     },
     dueDate: {
+      type: String,
+      default: null,
+    },
+    imageUrl: {
       type: String,
       default: null,
     },

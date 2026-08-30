@@ -38,6 +38,7 @@ export async function GET(request: Request) {
     const status = searchParams.get('status');
     const priority = searchParams.get('priority');
     const search = searchParams.get('search');
+    const sortBy = searchParams.get('sortBy') || 'newest';
 
     const query: any = {};
     const currentUserId = new mongoose.Types.ObjectId(authUser.id);
@@ -66,7 +67,39 @@ export async function GET(request: Request) {
       ];
     }
 
-    const tasks = await Task.find(query).sort({ createdAt: -1 });
+    let tasks = await Task.find(query).sort({ createdAt: -1 });
+
+    // সর্টিং লজিক (Sort Option)
+    const priorityWeight: Record<string, number> = {
+      urgent: 4,
+      high: 3,
+      medium: 2,
+      low: 1,
+    };
+
+    if (sortBy === 'oldest') {
+      tasks = tasks.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    } else if (sortBy === 'due_asc') {
+      tasks = tasks.sort((a, b) => {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      });
+    } else if (sortBy === 'due_desc') {
+      tasks = tasks.sort((a, b) => {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime();
+      });
+    } else if (sortBy === 'priority_desc') {
+      tasks = tasks.sort((a, b) => (priorityWeight[b.priority] || 0) - (priorityWeight[a.priority] || 0));
+    } else if (sortBy === 'priority_asc') {
+      tasks = tasks.sort((a, b) => (priorityWeight[a.priority] || 0) - (priorityWeight[b.priority] || 0));
+    } else if (sortBy === 'title_asc') {
+      tasks = tasks.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortBy === 'title_desc') {
+      tasks = tasks.sort((a, b) => b.title.localeCompare(a.title));
+    }
 
     const [total, pending, inProgress, inReview, completed, myTasks, assignedToMe] =
       await Promise.all([
@@ -119,7 +152,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { title, description, status = 'pending', priority = 'medium', dueDate, tags = [], assigneeIds = [] } = body;
+    const { title, description, status = 'pending', priority = 'medium', dueDate, imageUrl, tags = [], assigneeIds = [] } = body;
 
     if (!title || typeof title !== 'string' || title.trim().length === 0) {
       return NextResponse.json({ error: 'টাস্কের শিরোনাম বাধ্যতামূলক।' }, { status: 400 });
@@ -145,6 +178,7 @@ export async function POST(request: Request) {
       status,
       priority,
       dueDate: dueDate || null,
+      imageUrl: imageUrl ? imageUrl.trim() : null,
       tags: Array.isArray(tags) ? tags.map((t: string) => t.trim()).filter(Boolean) : [],
       userId: new mongoose.Types.ObjectId(authUser.id),
       uploaderName: authUser.name || 'Anonymous User',
