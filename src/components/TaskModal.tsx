@@ -24,6 +24,9 @@ import {
   Trash2,
   Loader2,
   Link as LinkIcon,
+  Camera,
+  Images,
+  RefreshCw,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 
@@ -51,6 +54,16 @@ export default function TaskModal({
   const [uploadError, setUploadError] = useState('');
   const [showUrlInput, setShowUrlInput] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  // লাইভ ক্যামেরা স্টেটসমূহ
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState('');
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
   const [tagsInput, setTagsInput] = useState('');
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
   
@@ -149,6 +162,128 @@ export default function TaskModal({
     }
   };
 
+  // ক্যামেরা বন্ধ করার ফাংশন
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setCapturedImage(null);
+    setCameraError('');
+  };
+
+  // লাইভ ক্যামেরা শুরু করার ফাংশন
+  const startCamera = async (mode: 'environment' | 'user' = facingMode) => {
+    setIsCameraActive(true);
+    setCapturedImage(null);
+    setCameraError('');
+
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: mode,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+    } catch (err: any) {
+      console.warn('Camera facingMode error, attempting general fallback:', err);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+      } catch (fallbackErr: any) {
+        console.error('All camera attempts failed:', fallbackErr);
+        setCameraError(t('camera_not_supported'));
+      }
+    }
+  };
+
+  // ক্যামেরা সুইচ (ফ্রন্ট / ব্যাক)
+  const switchCamera = () => {
+    const nextMode = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextMode);
+    startCamera(nextMode);
+  };
+
+  // ফ্রেম ক্যাপচার করা
+  const captureSnapshot = () => {
+    if (!videoRef.current) return;
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      setCapturedImage(dataUrl);
+    }
+  };
+
+  // ক্যাপচার করা ছবি ক্লাউডিনারিতে আপলোড
+  const confirmCapturedPhoto = async () => {
+    if (!capturedImage) return;
+    const photoToUpload = capturedImage;
+    stopCamera();
+
+    try {
+      setUploading(true);
+      setUploadError('');
+      const resBlob = await fetch(photoToUpload).then((r) => r.blob());
+      const file = new File([resBlob], `camera_${Date.now()}.jpg`, { type: 'image/jpeg' });
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await api.post('/api/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      if (res.data.url) {
+        setImageUrl(res.data.url);
+      }
+    } catch (err: any) {
+      console.error('Camera upload failed', err);
+      setUploadError(
+        err.response?.data?.error || err.message || t('image_upload_failed')
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // কম্পোনেন্ট আনমাউন্ট বা মোডাল বন্ধে ক্যামেরা বন্ধ
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  const handleModalClose = () => {
+    stopCamera();
+    onClose();
+  };
+
   if (!isOpen) return null;
 
   const toggleAssignee = (userId: string) => {
@@ -206,7 +341,7 @@ export default function TaskModal({
             {taskToEdit ? t('modal_edit_title') : t('modal_create_title')}
           </h2>
           <button
-            onClick={onClose}
+            onClick={handleModalClose}
             className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -340,19 +475,19 @@ export default function TaskModal({
               </div>
             )}
 
-            {/* ইমেজ প্রিভিউ অথবা আপলোড ফিল্ড */}
+            {/* ইমেজ প্রিভিউ অথবা ক্যামেরা অথবা গ্যালারি অপশন */}
             {imageUrl ? (
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 group bg-slate-50 dark:bg-slate-800">
                 <img
                   src={imageUrl}
                   alt="Task preview"
-                  className="w-full h-44 object-cover"
+                  className="w-full h-48 object-cover"
                 />
                 <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => setImageUrl('')}
-                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                    className="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg cursor-pointer transition"
                   >
                     <Trash2 className="w-4 h-4" />
                     <span>{t('remove_image')}</span>
@@ -360,9 +495,115 @@ export default function TaskModal({
                 </div>
               </div>
             ) : uploading ? (
-              <div className="w-full h-32 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/20 flex flex-col items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400">
+              <div className="w-full h-36 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/20 flex flex-col items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400">
                 <Loader2 className="w-6 h-6 animate-spin" />
                 <span className="text-xs font-semibold">{t('uploading_image')}</span>
+              </div>
+            ) : isCameraActive ? (
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black p-3 space-y-3">
+                <div className="flex items-center justify-between text-white text-xs pb-1 border-b border-slate-800">
+                  <span className="font-semibold flex items-center gap-1.5">
+                    <Camera className="w-4 h-4 text-rose-500 animate-pulse" />
+                    {t('camera_modal_title')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="text-slate-400 hover:text-white text-xs font-medium cursor-pointer"
+                  >
+                    {t('close_camera')}
+                  </button>
+                </div>
+
+                {cameraError ? (
+                  <div className="py-6 text-center text-xs text-rose-400 space-y-3">
+                    <p>{cameraError}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopCamera();
+                        cameraInputRef.current?.click();
+                      }}
+                      className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
+                    >
+                      {t('upload_from_camera')} (Native)
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {capturedImage ? (
+                      <div className="relative rounded-xl overflow-hidden bg-slate-900">
+                        <img
+                          src={capturedImage}
+                          alt="Captured photo"
+                          className="w-full h-56 sm:h-64 object-contain rounded-xl"
+                        />
+                      </div>
+                    ) : (
+                      <div className="relative rounded-xl overflow-hidden bg-slate-950">
+                        <video
+                          ref={videoRef}
+                          autoPlay
+                          playsInline
+                          muted
+                          className="w-full h-56 sm:h-64 object-cover rounded-xl"
+                        />
+                      </div>
+                    )}
+
+                    {/* ক্যামেরা কন্ট্রোল বাটনসমূহ */}
+                    <div className="flex items-center justify-center gap-3 pt-1">
+                      {capturedImage ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCapturedImage(null)}
+                            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>{t('retake_photo')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={confirmCapturedPhoto}
+                            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer transition shadow-md"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{t('use_photo')}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={switchCamera}
+                            title={t('switch_camera')}
+                            className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl cursor-pointer transition"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={captureSnapshot}
+                            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer transition shadow-lg shadow-indigo-600/30"
+                          >
+                            <Camera className="w-4 h-4" />
+                            <span>{t('capture_photo')}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={stopCamera}
+                            className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-xl cursor-pointer transition"
+                          >
+                            {t('btn_cancel')}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : showUrlInput ? (
               <div>
@@ -376,6 +617,7 @@ export default function TaskModal({
               </div>
             ) : (
               <div>
+                {/* লুকানো ফাইল ইনপুটস */}
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -383,20 +625,51 @@ export default function TaskModal({
                   accept="image/*"
                   className="hidden"
                 />
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50 dark:bg-slate-800/40 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition cursor-pointer flex flex-col items-center justify-center gap-1.5 text-center"
-                >
-                  <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                    <UploadCloud className="w-5 h-5" />
+                <input
+                  type="file"
+                  ref={cameraInputRef}
+                  onChange={handleFileChange}
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                />
+
+                {/* গ্যালারি এবং লাইভ ক্যামেরা বাটন গ্রিড */}
+                <div className="grid grid-cols-2 gap-3">
+                  {/* ১. গ্যালারি অপশন */}
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50 dark:bg-slate-800/40 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center group"
+                  >
+                    <div className="p-3 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 rounded-2xl group-hover:scale-110 transition-transform">
+                      <Images className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                        {t('upload_from_gallery')}
+                      </span>
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                        PNG, JPG, WEBP, GIF
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      {t('upload_image')}
-                    </span>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                      PNG, JPG, WEBP, GIF (Max 5MB)
-                    </p>
+
+                  {/* ২. লাইভ ক্যামেরা অপশন */}
+                  <div
+                    onClick={() => startCamera()}
+                    className="p-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-rose-400 dark:hover:border-rose-600 bg-slate-50 dark:bg-slate-800/40 hover:bg-rose-50/30 dark:hover:bg-rose-950/20 transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center group"
+                  >
+                    <div className="p-3 bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 rounded-2xl group-hover:scale-110 transition-transform">
+                      <Camera className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                        {t('upload_from_camera')}
+                      </span>
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                        Webcam / Mobile Camera
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -450,7 +723,7 @@ export default function TaskModal({
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleModalClose}
               className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
             >
               {t('btn_cancel')}
