@@ -153,12 +153,12 @@ export default function TaskCard({
 
   return (
     <div
-      className={`group bg-white dark:bg-slate-900 rounded-2xl border transition-all duration-300 p-5 sm:p-6 shadow-md shadow-slate-200/70 hover:shadow-xl hover:shadow-indigo-100/60 dark:shadow-slate-950/50 dark:hover:shadow-indigo-950/40 hover:-translate-y-0.5 ${
+      className={`group rounded-2xl border transition-all duration-300 p-5 sm:p-6 shadow-md hover:shadow-xl hover:-translate-y-0.5 ${
         isCompleted
-          ? 'border-slate-200 dark:border-slate-800 opacity-80'
+          ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/60 shadow-emerald-100/50 dark:shadow-emerald-950/20 hover:border-emerald-300 dark:hover:border-emerald-800'
           : isOverdue
-          ? 'border-red-300 dark:border-red-900/60 shadow-rose-100/50'
-          : 'border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800'
+          ? 'bg-white dark:bg-slate-900 border-red-300 dark:border-red-900/60 shadow-rose-100/50 dark:shadow-slate-950/50 hover:shadow-rose-100/70 hover:border-red-400'
+          : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 shadow-slate-200/70 hover:shadow-indigo-100/60 dark:shadow-slate-950/50 dark:hover:shadow-indigo-950/40 hover:border-indigo-300 dark:hover:border-indigo-800'
       }`}
     >
       {/* কার্ড হেডার */}
@@ -172,7 +172,7 @@ export default function TaskCard({
             title={canEdit ? (isCompleted ? t('reopen_task') : t('mark_completed')) : t('only_owner_admin_edit')}
           >
             {isCompleted ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-100 dark:fill-emerald-950" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 fill-emerald-100 dark:fill-emerald-900/80" />
             ) : (
               <Circle className="w-5 h-5 text-slate-400 hover:text-indigo-600" />
             )}
@@ -180,8 +180,10 @@ export default function TaskCard({
 
           <div className="flex-1 cursor-pointer" onClick={() => onViewDetails(task)}>
             <h3
-              className={`text-base font-semibold text-slate-900 dark:text-white transition ${
-                isCompleted ? 'line-through text-slate-400 dark:text-slate-500' : ''
+              className={`text-base font-semibold transition ${
+                isCompleted
+                  ? 'line-through text-slate-500 dark:text-emerald-300/70'
+                  : 'text-slate-900 dark:text-white'
               }`}
             >
               {task.title}
@@ -189,8 +191,8 @@ export default function TaskCard({
 
             {task.description && (
               <p
-                className={`mt-1.5 text-sm text-slate-600 dark:text-slate-400 line-clamp-2 whitespace-pre-line ${
-                  isCompleted ? 'text-slate-400 dark:text-slate-600' : ''
+                className={`mt-1.5 text-sm line-clamp-2 whitespace-pre-line ${
+                  isCompleted ? 'text-slate-400 dark:text-slate-500' : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 {task.description}
@@ -334,7 +336,13 @@ export default function TaskCard({
       )}
 
       {/* নিচের মেটাডাটা ও ব্যাজসমূহ */}
-      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+      <div
+        className={`mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2 ${
+          isCompleted
+            ? 'border-emerald-200/70 dark:border-emerald-900/40'
+            : 'border-slate-100 dark:border-slate-800/80'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           {/* মেট্রোরেল স্টেশন ব্যাজ */}
           {task.station && (
