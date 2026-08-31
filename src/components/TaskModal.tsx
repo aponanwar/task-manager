@@ -245,6 +245,19 @@ export default function TaskModal({
     }
   };
 
+  // Base64 ডেটা ইউআরএলকে ফেচ ছাড়াই সরাসরি ব্লবে রূপান্তর করার হেল্পার
+  const base64ToBlob = (dataUrl: string): Blob => {
+    const parts = dataUrl.split(',');
+    const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/jpeg';
+    const binaryStr = atob(parts[1]);
+    const len = binaryStr.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  };
+
   // ক্যাপচার করা ছবি ক্লাউডিনারিতে আপলোড
   const confirmCapturedPhoto = async () => {
     if (!capturedImage) return;
@@ -254,7 +267,7 @@ export default function TaskModal({
     try {
       setUploading(true);
       setUploadError('');
-      const resBlob = await fetch(photoToUpload).then((r) => r.blob());
+      const resBlob = base64ToBlob(photoToUpload);
       const file = new File([resBlob], `camera_${Date.now()}.jpg`, { type: 'image/jpeg' });
       const formData = new FormData();
       formData.append('file', file);

@@ -113,15 +113,35 @@ export async function POST(request: Request) {
       );
     }
 
-    const cloudinaryRes = await fetch(
-      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-      {
-        method: 'POST',
-        body: cloudinaryFormData,
-      }
-    );
+    let cloudinaryRes: Response;
+    try {
+      cloudinaryRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+        {
+          method: 'POST',
+          body: cloudinaryFormData,
+        }
+      );
+    } catch (netErr: any) {
+      console.error('[Cloudinary Network Error]:', netErr);
+      return NextResponse.json(
+        {
+          error: `Cloudinary সার্ভারের সাথে সংযোগ করা যায়নি (${netErr.message || 'Fetch failed'})। ইন্টারনেট সংযোগ ও Cloud Name পরীক্ষা করুন।`,
+        },
+        { status: 502 }
+      );
+    }
 
-    const cloudinaryData = await cloudinaryRes.json();
+    let cloudinaryData: any;
+    try {
+      cloudinaryData = await cloudinaryRes.json();
+    } catch (parseErr: any) {
+      console.error('[Cloudinary JSON Parse Error]:', parseErr);
+      return NextResponse.json(
+        { error: 'Cloudinary থেকে আসা রেসপন্স প্রসেস করতে ব্যর্থ হয়েছে।' },
+        { status: 500 }
+      );
+    }
 
     if (!cloudinaryRes.ok) {
       console.error('[Cloudinary API Error]', cloudinaryData);
@@ -142,6 +162,9 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error('[Upload Route Error]', error);
-    return NextResponse.json({ error: 'ছবি আপলোডে অপ্রত্যাশিত ত্রুটি ঘটেছে।' }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || 'ছবি আপলোডে অপ্রত্যাশিত ত্রুটি ঘটেছে।' },
+      { status: 500 }
+    );
   }
 }

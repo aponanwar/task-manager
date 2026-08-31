@@ -49,7 +49,7 @@ const securityHeaders = [
       "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://*.googleusercontent.com https://avatars.githubusercontent.com",
       "media-src 'self' blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.cloudinary.com",
+      "connect-src 'self' data: blob: https://api.cloudinary.com https://*.cloudinary.com",
       "frame-ancestors 'self'",
     ].join("; "),
   },
